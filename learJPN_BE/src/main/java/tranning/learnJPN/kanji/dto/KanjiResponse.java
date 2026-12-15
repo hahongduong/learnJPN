@@ -22,4 +22,33 @@ public class KanjiResponse {
     private Integer strokeCount;
     private Integer lessonNumber;
     private String lessonTitle;
+
+    // Các alias getters để tương thích 100% với mọi thuộc tính Frontend gọi
+    public String getKanji_char() {
+        return kanji;
+    }
+
+    public String getCharacter() {
+        return kanji;
+    }
+
+    public Integer getStrokes() {
+        return strokeCount;
+    }
+
+    public String getMeaning() {
+        return meaningVi;
+    }
+
+    public Level getLevel() {
+        return jlptLevel;
+    }
+
+    public String getExamples() {
+        return exampleSentence;
+    }
+
+    public String getExampleMeaning() {
+        return exampleTranslation;
+    }
 }

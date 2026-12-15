@@ -20,4 +20,21 @@ public class GrammarResponse {
     private String explanation;
     private String cautionNotes;
     private String examples;
+
+    // Các alias getters để tương thích 100% với Frontend
+    public String getMeaning() {
+        return meaningVi;
+    }
+
+    public Level getLevel() {
+        return jlptLevel;
+    }
+
+    public String getExampleSentence() {
+        return examples;
+    }
+
+    public String getExampleMeaning() {
+        return "";
+    }
 }

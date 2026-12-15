@@ -1,511 +1,262 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../../../shared/components/layout/AppLayout";
+import Icon from "../../../shared/ui/Icon";
+import { Page, PageHeader, Card, Button, Segmented, Field, Alert } from "../../../shared/ui/ui";
+import { Modal, Toast } from "../../../shared/ui/overlay";
+import { useToast } from "../../../shared/ui/hooks";
+import { API_BASE, authHeaders, cx, inputClass } from "../../../shared/ui/utils";
 
-export default function CreateSetPage() {
+const CARD_TYPES = [
+  { id: "VOCAB", label: "Từ vựng" },
+  { id: "KANJI", label: "Kanji" },
+  { id: "GRAMMAR", label: "Ngữ pháp" },
+];
+
+const SEPARATORS = [
+  { id: ":", label: "Dấu hai chấm  :" },
+  { id: "\t", label: "Tab" },
+  { id: ",", label: "Dấu phẩy  ," },
+  { id: "|", label: "Gạch đứng  |" },
+];
+
+export default function CreateFlashcardSetPage() {
   const navigate = useNavigate();
-
-  // State
-  const [loading, setLoading] = useState(false);
-  const [cardType, setCardType] = useState("VOCAB"); // "VOCAB", "KANJI", "GRAMMAR"
-  
-  // Set information
-  const [setInfo, setSetInfo] = useState({
-    title: "",
-    description: "",
-    isPublic: true,
-  });
-
-  // Cards in set
+  const nextId = useRef(4);
+  const [info, setInfo] = useState({ title: "", description: "", isPublic: false });
+  const [cardType, setCardType] = useState("VOCAB");
   const [cards, setCards] = useState([
-    { id: 1, front: "日本語", back: "Tiếng Nhật", example: "日本語を勉強します。" },
+    { id: 1, front: "", back: "", example: "" },
+    { id: 2, front: "", back: "", example: "" },
+    { id: 3, front: "", back: "", example: "" },
   ]);
-
-  // Current adding card
-  const [currentCard, setCurrentCard] = useState({ front: "", back: "", example: "" });
-  const [isFlippedPreview, setIsFlippedPreview] = useState(false);
-
-  // Batch import modal
-  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [preview, setPreview] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [batchOpen, setBatchOpen] = useState(false);
   const [batchText, setBatchText] = useState("");
   const [separator, setSeparator] = useState(":");
+  const [toast, showToast] = useToast();
 
-  // Toast
-  const [toast, setToast] = useState({ show: false, message: "", type: "success" });
+  const newId = () => nextId.current++;
+  const complete = cards.filter((c) => c.front.trim() && c.back.trim());
+  const previewCard = cards[preview] || cards[0];
 
-  const showToast = (message, type = "success") => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3000);
-  };
-
-  const getAuthHeader = () => {
-    const token = localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  };
-
-  // Add Card
+  const updateCard = (id, field, value) => setCards((cs) => cs.map((c) => (c.id === id ? { ...c, [field]: value } : c)));
   const addCard = () => {
-    if (!currentCard.front.trim() || !currentCard.back.trim()) {
-      showToast("Vui lòng nhập cả mặt trước (tiếng Nhật) và mặt sau (tiếng Việt)!", "error");
-      return;
-    }
-
-    setCards([...cards, { ...currentCard, id: Date.now() }]);
-    setCurrentCard({ front: "", back: "", example: "" });
-    setIsFlippedPreview(false);
-    showToast("Đã thêm thẻ mới vào bộ! 🎉", "success");
+    setCards((cs) => [...cs, { id: newId(), front: "", back: "", example: "" }]);
+    setPreview(cards.length);
   };
-
-  // Remove Card
   const removeCard = (id) => {
-    setCards(cards.filter(c => c.id !== id));
+    setCards((cs) => (cs.length > 1 ? cs.filter((c) => c.id !== id) : [{ id: newId(), front: "", back: "", example: "" }]));
+    setPreview(0);
   };
 
-  // Batch Import
-  const handleBatchImport = () => {
-    if (!batchText.trim()) return;
+  const batchRows = batchText
+    .split("\n")
+    .map((l) => l.split(separator).map((s) => s.trim()))
+    .filter((p) => p.length >= 2 && p[0] && p[1]);
 
-    const lines = batchText.split("\n");
-    const newCards = [];
-
-    lines.forEach((line) => {
-      const parts = line.split(separator).map(s => s.trim());
-      if (parts.length >= 2 && parts[0] && parts[1]) {
-        newCards.push({
-          id: Date.now() + Math.random(),
-          front: parts[0],
-          back: parts[1],
-          example: parts[2] || "",
-        });
-      }
-    });
-
-    if (newCards.length === 0) {
-      showToast("Không tìm thấy dòng hợp lệ. Vui lòng kiểm tra định dạng phân cách!", "error");
-      return;
-    }
-
-    setCards([...cards, ...newCards]);
-    setShowBatchModal(false);
+  const importBatch = () => {
+    if (!batchRows.length) return;
+    const fresh = batchRows.map((p) => ({ id: newId(), front: p[0], back: p[1], example: p[2] || "" }));
+    setCards((cs) => [...cs.filter((c) => c.front.trim() || c.back.trim()), ...fresh]);
+    setBatchOpen(false);
     setBatchText("");
-    showToast(`Đã thêm thành công ${newCards.length} thẻ từ danh sách hàng loạt!`, "success");
+    showToast(`Đã thêm ${fresh.length} thẻ.`);
   };
 
-  // Submit Flashcard Set
-  const handleSubmit = async (e) => {
-    if (e) e.preventDefault();
-
-    if (!setInfo.title.trim()) {
-      showToast("Vui lòng nhập tiêu đề cho bộ thẻ!", "error");
+  const submit = async () => {
+    if (!info.title.trim()) {
+      setError("Vui lòng nhập tên bộ thẻ.");
       return;
     }
-
-    if (cards.length === 0) {
-      showToast("Bộ thẻ cần có ít nhất 1 chiếc thẻ để tạo!", "error");
+    if (!complete.length) {
+      setError("Bộ thẻ cần ít nhất một thẻ có đủ mặt trước và mặt sau.");
       return;
     }
-
-    setLoading(true);
-
+    setError("");
+    setSaving(true);
     try {
-      const requestData = {
-        title: setInfo.title,
-        description: setInfo.description,
-        isPublic: setInfo.isPublic,
-        cardType: cardType,
-        cards: cards.map(c => ({
-          frontText: c.front,
-          backText: c.back,
-          exampleText: c.example || "",
-          cardType: cardType,
-        })),
-      };
-
-      await axios.post("http://localhost:8080/api/flashcard-sets", requestData, {
-        headers: getAuthHeader(),
-      });
-
-      showToast(`Tạo thành công bộ thẻ "${setInfo.title}"! 🎉`, "success");
-      setTimeout(() => {
-        navigate("/flashcards");
-      }, 1200);
+      await axios.post(
+        `${API_BASE}/flashcard-sets`,
+        {
+          title: info.title.trim(),
+          description: info.description.trim(),
+          isPublic: info.isPublic,
+          cardType,
+          cards: complete.map((c) => ({ frontText: c.front.trim(), backText: c.back.trim(), exampleText: c.example.trim(), cardType })),
+        },
+        { headers: authHeaders() }
+      );
+      navigate("/flashcards");
     } catch (err) {
-      console.error(err);
-      showToast(err.response?.data?.message || "Không thể tạo bộ thẻ, vui lòng thử lại!", "error");
+      setError(err.response?.data?.message || "Không tạo được bộ thẻ. Vui lòng thử lại.");
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
   return (
     <AppLayout activePage="create-set">
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7">
-        
-        {/* ========================================================= */}
-        {/* HEADER SECTION */}
-        {/* ========================================================= */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-6">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-200/60">
-              <span>🃏</span> Flashcard Creator Studio
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Tạo bộ thẻ Flashcard mới
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium">
-              Thiết kế bộ thẻ cá nhân hóa, xem trước lật thẻ 3D thời gian thực và hỗ trợ nhập nhanh hàng loạt.
-            </p>
-          </div>
+      <Toast toast={toast} />
+      <Page wide>
+        <PageHeader
+          title="Tạo bộ thẻ"
+          description="Mỗi thẻ gồm mặt trước (tiếng Nhật), mặt sau (nghĩa) và câu ví dụ tuỳ chọn."
+          actions={
+            <>
+              <Button variant="secondary" icon="list" onClick={() => setBatchOpen(true)}>
+                Nhập nhanh
+              </Button>
+              <Button onClick={submit} disabled={saving}>
+                {saving ? "Đang lưu..." : "Lưu bộ thẻ"}
+              </Button>
+            </>
+          }
+        />
 
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowBatchModal(true)}
-              className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 font-bold text-xs text-slate-700 transition flex items-center gap-1.5"
-            >
-              <span>📋</span> Nhập hàng loạt
-            </button>
-            <button
-              onClick={handleSubmit}
-              disabled={loading}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 hover:scale-105 transition-all flex items-center gap-2"
-            >
-              {loading ? "Đang lưu..." : "Lưu bộ thẻ 🚀"}
-            </button>
-          </div>
-        </div>
+        {error && <Alert>{error}</Alert>}
 
-        {/* ========================================================= */}
-        {/* 2-COLUMN STUDIO WORKSPACE */}
-        {/* ========================================================= */}
-        <div className="grid lg:grid-cols-12 gap-8 items-start">
-          
-          {/* LEFT COLUMN: Input Forms */}
-          <div className="lg:col-span-7 space-y-6">
-            
-            {/* 1. Thông tin bộ thẻ */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <span>📁</span> 1. Thông tin tổng quan
-              </h2>
-
-              <div className="space-y-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Tiêu đề bộ thẻ <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: 50 Động từ thể て thông dụng N5"
-                    value={setInfo.title}
-                    onChange={(e) => setSetInfo({ ...setInfo, title: e.target.value })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50/50 text-sm outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition"
-                  />
+        <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-6">
+            <Card className="space-y-4 p-5">
+              <Field label="Tên bộ thẻ" value={info.title} onChange={(e) => setInfo({ ...info, title: e.target.value })} placeholder="Ví dụ: Động từ N5 thường gặp" maxLength={120} />
+              <Field label="Mô tả">
+                <textarea
+                  value={info.description}
+                  onChange={(e) => setInfo({ ...info, description: e.target.value })}
+                  rows={2}
+                  maxLength={500}
+                  placeholder="Bộ thẻ này dùng để làm gì? (không bắt buộc)"
+                  className="w-full resize-none rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+                />
+              </Field>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <div className="space-y-1.5">
+                  <p className="text-[13px] font-semibold text-ink-700">Loại thẻ</p>
+                  <Segmented options={CARD_TYPES} value={cardType} onChange={setCardType} />
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mô tả ngắn gọn
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="Ghi chú mục tiêu học tập hoặc cấp độ bài..."
-                    value={setInfo.description}
-                    onChange={(e) => setSetInfo({ ...setInfo, description: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/50 text-xs text-slate-900 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition"
+                <div className="space-y-1.5">
+                  <p className="text-[13px] font-semibold text-ink-700">Chia sẻ</p>
+                  <Segmented
+                    options={[
+                      { id: "private", label: "Riêng tư" },
+                      { id: "public", label: "Công khai" },
+                    ]}
+                    value={info.isPublic ? "public" : "private"}
+                    onChange={(v) => setInfo({ ...info, isPublic: v === "public" })}
                   />
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-700">Loại thẻ:</span>
-                    <div className="flex gap-1 bg-slate-100 p-1 rounded-xl text-xs">
-                      {["VOCAB", "KANJI", "GRAMMAR"].map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          onClick={() => setCardType(t)}
-                          className={`px-3 py-1 rounded-lg font-bold transition ${
-                            cardType === t
-                              ? "bg-white text-indigo-700 shadow-xs"
-                              : "text-slate-600 hover:text-slate-900"
-                          }`}
-                        >
-                          {t === "VOCAB" ? "📚 Từ vựng" : t === "KANJI" ? "🈴 Kanji" : "📖 Ngữ pháp"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={setInfo.isPublic}
-                      onChange={(e) => setSetInfo({ ...setInfo, isPublic: e.target.checked })}
-                      className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300"
-                    />
-                    <span>🌍 Chia sẻ công khai</span>
-                  </label>
                 </div>
               </div>
-            </div>
+            </Card>
 
-            {/* 2. Form thêm thẻ từng chiếc */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
-              <h2 className="text-sm font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                <span>➕</span> 2. Thêm thẻ mới
-              </h2>
-
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mặt trước (Tiếng Nhật / Chữ Hán) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: 食べる (taberu)"
-                    value={currentCard.front}
-                    onChange={(e) => setCurrentCard({ ...currentCard, front: e.target.value })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50/50 text-base font-japanese font-black text-slate-900 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mặt sau (Nghĩa tiếng Việt / Giải nghĩa) <span className="text-rose-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: Ăn, dùng bữa"
-                    value={currentCard.back}
-                    onChange={(e) => setCurrentCard({ ...currentCard, back: e.target.value })}
-                    className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-slate-50/50 text-sm font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Ví dụ câu minh họa (Tùy chọn)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Ví dụ: 朝ご飯を食べます。(Ăn cơm sáng)"
-                    value={currentCard.example}
-                    onChange={(e) => setCurrentCard({ ...currentCard, example: e.target.value })}
-                    className="w-full px-4 py-2.5 rounded-2xl border border-slate-200 bg-slate-50/50 text-xs font-medium text-slate-900 outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100 transition"
-                  />
-                </div>
-
-                <button
-                  type="button"
-                  onClick={addCard}
-                  className="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs shadow-md transition flex items-center justify-center gap-2"
-                >
-                  <span>＋</span> Thêm thẻ này vào danh sách
-                </button>
-              </div>
-            </div>
-
-          </div>
-
-          {/* RIGHT COLUMN: Interactive 3D Preview & Cards List */}
-          <div className="lg:col-span-5 space-y-6">
-            
-            {/* Live 3D Card Preview */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
+            <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-                  <span>👁️</span> Xem trước thẻ 3D
-                </span>
-                <span className="text-[11px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
-                  Click để lật
-                </span>
+                <h2 className="text-sm font-semibold text-ink-900">
+                  Thẻ <span className="font-normal text-ink-500">· {complete.length} thẻ hoàn chỉnh</span>
+                </h2>
               </div>
-
-              {/* 3D Flip Card Container */}
-              <div
-                onClick={() => setIsFlippedPreview(!isFlippedPreview)}
-                className="perspective-1000 h-64 w-full cursor-pointer select-none"
+              {cards.map((c, i) => (
+                <Card key={c.id} className={cx("p-4 transition-colors", preview === i && "border-ink-400")} onFocus={() => setPreview(i)}>
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-ink-400">{i + 1}</span>
+                    <button type="button" onClick={() => removeCard(c.id)} title="Xoá thẻ" className="grid h-7 w-7 place-items-center rounded-md text-ink-400 hover:bg-brand-50 hover:text-brand-700">
+                      <Icon name="trash" className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <input value={c.front} onChange={(e) => updateCard(c.id, "front", e.target.value)} placeholder="Mặt trước · 日本語" className={cx(inputClass, "font-jp")} />
+                    <input value={c.back} onChange={(e) => updateCard(c.id, "back", e.target.value)} placeholder="Mặt sau · Tiếng Nhật" className={inputClass} />
+                    <input value={c.example} onChange={(e) => updateCard(c.id, "example", e.target.value)} placeholder="Câu ví dụ (không bắt buộc)" className={cx(inputClass, "font-jp sm:col-span-2")} />
+                  </div>
+                </Card>
+              ))}
+              <button
+                type="button"
+                onClick={addCard}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-ink-300 py-4 text-sm font-semibold text-ink-600 transition-colors hover:border-ink-400 hover:bg-white hover:text-ink-900"
               >
-                <div
-                  className={`relative w-full h-full transition-transform duration-500 transform-style-3d rounded-3xl ${
-                    isFlippedPreview ? "rotate-y-180" : ""
-                  }`}
-                >
-                  {/* FRONT FACE */}
-                  <div className="absolute inset-0 backface-hidden rounded-3xl p-6 bg-gradient-to-br from-indigo-600 to-indigo-800 text-white flex flex-col justify-between shadow-xl shadow-indigo-500/15 border border-indigo-400/30">
-                    <div className="flex items-center justify-between text-xs text-indigo-200 font-bold">
-                      <span>MẶT TRƯỚC (JAPANESE)</span>
-                      <span>🔄 Lật xem</span>
-                    </div>
-
-                    <div className="text-center py-4 space-y-1">
-                      <p className="text-3xl sm:text-4xl font-black font-japanese tracking-wider">
-                        {currentCard.front || "日本語"}
-                      </p>
-                      <p className="text-xs text-indigo-200">
-                        {cardType === "VOCAB" ? "Từ vựng" : cardType === "KANJI" ? "Chữ Hán" : "Ngữ pháp"}
-                      </p>
-                    </div>
-
-                    <p className="text-[11px] text-center text-indigo-200 italic">
-                      Click vào thẻ để xem mặt dịch
-                    </p>
-                  </div>
-
-                  {/* BACK FACE */}
-                  <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl p-6 bg-gradient-to-br from-rose-500 to-amber-500 text-white flex flex-col justify-between shadow-xl shadow-rose-500/15 border border-rose-400/30">
-                    <div className="flex items-center justify-between text-xs text-rose-100 font-bold">
-                      <span>MẶT SAU (TIẾNG VIỆT)</span>
-                      <span>🔄 Lật lại</span>
-                    </div>
-
-                    <div className="text-center py-4 space-y-2">
-                      <p className="text-2xl font-black">
-                        {currentCard.back || "Tiếng Nhật, Nhật ngữ"}
-                      </p>
-                      {currentCard.example && (
-                        <p className="text-xs text-white/90 bg-white/15 p-2 rounded-xl italic">
-                          "{currentCard.example}"
-                        </p>
-                      )}
-                    </div>
-
-                    <p className="text-[11px] text-center text-rose-100 italic">
-                      Click để trở về mặt trước
-                    </p>
-                  </div>
-                </div>
-              </div>
+                <Icon name="plus" className="h-4 w-4" /> Thêm thẻ
+              </button>
             </div>
-
-            {/* List of cards added */}
-            <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-extrabold text-sm text-slate-800 flex items-center gap-2">
-                  <span>📋</span> Danh sách thẻ trong bộ ({cards.length})
-                </h3>
-                <span className="text-xs text-slate-500">Kéo/xóa thẻ</span>
-              </div>
-
-              {cards.length === 0 ? (
-                <p className="text-xs text-slate-400 text-center py-6">Chưa có thẻ nào trong bộ.</p>
-              ) : (
-                <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-                  {cards.map((c, idx) => (
-                    <div
-                      key={c.id}
-                      className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 hover:border-indigo-300 flex items-center justify-between gap-3 text-xs transition"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">
-                          {idx + 1}
-                        </span>
-                        <div className="truncate">
-                          <p className="font-bold text-slate-900 font-japanese truncate">{c.front}</p>
-                          <p className="text-slate-500 truncate">{c.back}</p>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => removeCard(c.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                        title="Xóa thẻ"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
           </div>
 
+          <aside className="space-y-3 lg:sticky lg:top-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-400">Xem trước</p>
+            <button
+              type="button"
+              onClick={() => setFlipped((f) => !f)}
+              className="perspective-1000 block h-56 w-full"
+              aria-label="Lật thẻ xem trước"
+            >
+              <div className={cx("transform-style-3d relative h-full w-full transition-transform duration-500", flipped && "rotate-y-180")}>
+                <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-xl border border-ink-200 bg-white p-6 shadow-card">
+                  <p className="font-jp text-3xl font-bold text-ink-950">{previewCard?.front || <span className="text-ink-300">Mặt trước</span>}</p>
+                  <p className="mt-4 text-xs text-ink-400">Bấm để lật</p>
+                </div>
+                <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-xl bg-ink-950 p-6 text-white shadow-card">
+                  <p className="text-xl font-semibold">{previewCard?.back || <span className="text-ink-500">Mặt sau</span>}</p>
+                  {previewCard?.example && <p className="mt-3 text-center font-jp text-sm text-ink-300">{previewCard.example}</p>}
+                </div>
+              </div>
+            </button>
+            <Card className="space-y-2 p-4 text-sm">
+              <div className="flex justify-between">
+                <span className="text-ink-500">Số thẻ</span>
+                <span className="font-semibold text-ink-900">{complete.length}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-500">Loại</span>
+                <span className="font-semibold text-ink-900">{CARD_TYPES.find((t) => t.id === cardType)?.label}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-500">Chia sẻ</span>
+                <span className="font-semibold text-ink-900">{info.isPublic ? "Công khai" : "Riêng tư"}</span>
+              </div>
+            </Card>
+            <Button className="w-full" onClick={submit} disabled={saving}>
+              {saving ? "Đang lưu..." : "Lưu bộ thẻ"}
+            </Button>
+          </aside>
         </div>
+      </Page>
 
-        {/* ========================================================= */}
-        {/* BATCH IMPORT MODAL */}
-        {/* ========================================================= */}
-        {showBatchModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="relative w-full max-w-lg rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-2xl z-10 space-y-5">
-              
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="font-extrabold text-base text-slate-900 flex items-center gap-2">
-                  <span>📋</span> Nhập thẻ hàng loạt từ văn bản
-                </h3>
-                <button
-                  onClick={() => setShowBatchModal(false)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700"
-                >
-                  ✕
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-                  <span>Ký tự phân cách:</span>
-                  <select
-                    value={separator}
-                    onChange={(e) => setSeparator(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold"
-                  >
-                    <option value=":">Dấu hai chấm ( : )</option>
-                    <option value="-">Dấu gạch ngang ( - )</option>
-                    <option value=",">Dấu phẩy ( , )</option>
-                    <option value="	">Phím Tab</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Dán danh sách (mỗi dòng 1 thẻ: Mặt trước {separator} Mặt sau):
-                  </label>
-                  <textarea
-                    rows={8}
-                    placeholder={`食べる ${separator} Ăn\n飲む ${separator} Uống\n行く ${separator} Đi\n来る ${separator} Đến`}
-                    value={batchText}
-                    onChange={(e) => setBatchText(e.target.value)}
-                    className="w-full p-4 rounded-2xl border border-slate-200 bg-slate-50 font-mono text-xs text-slate-900 outline-none focus:border-indigo-500 transition leading-relaxed"
-                  />
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => setShowBatchModal(false)}
-                  className="flex-1 py-3 rounded-2xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  onClick={handleBatchImport}
-                  className="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-md shadow-indigo-500/20"
-                >
-                  Xác nhận nhập 📥
-                </button>
-              </div>
-
+      <Modal
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        title="Nhập nhanh nhiều thẻ"
+        footer={
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-ink-500">{batchRows.length} thẻ hợp lệ</span>
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => setBatchOpen(false)}>
+                Huỷ
+              </Button>
+              <Button onClick={importBatch} disabled={!batchRows.length}>
+                Thêm {batchRows.length || ""} thẻ
+              </Button>
             </div>
           </div>
-        )}
-
-        {/* Toast */}
-        {toast.show && (
-          <div
-            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-bold border animate-in slide-in-from-bottom duration-200 ${
-              toast.type === "error"
-                ? "bg-rose-50 border-rose-300 text-rose-800"
-                : "bg-emerald-50 border-emerald-300 text-emerald-800"
-            }`}
-          >
-            <span>{toast.type === "error" ? "⚠️" : "✅"}</span>
-            <span>{toast.message}</span>
+        }
+      >
+        <div className="space-y-4 p-5">
+          <p className="text-sm text-ink-600">Mỗi dòng một thẻ, theo thứ tự: mặt trước, mặt sau, ví dụ (không bắt buộc).</p>
+          <div className="space-y-1.5">
+            <p className="text-[13px] font-semibold text-ink-700">Ký tự phân cách</p>
+            <Segmented options={SEPARATORS} value={separator} onChange={setSeparator} />
           </div>
-        )}
-
-      </div>
+          <textarea
+            value={batchText}
+            onChange={(e) => setBatchText(e.target.value)}
+            rows={9}
+            placeholder={`食べる${separator === "\t" ? "\t" : separator}Ăn\n飲む${separator === "\t" ? "\t" : separator}Uống`}
+            className="w-full rounded-lg border border-ink-200 bg-white px-3 py-2.5 font-jp text-sm outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+          />
+        </div>
+      </Modal>
     </AppLayout>
   );
 }

@@ -5,6 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tranning.learnJPN.auth.entity.Level;
 import tranning.learnJPN.flashcards.entity.Flashcard;
+import org.springframework.security.access.AccessDeniedException;
+import tranning.learnJPN.auth.entity.User;
+import tranning.learnJPN.auth.repository.UserRepository;
 import tranning.learnJPN.flashcards.entity.FlashcardSet;
 import tranning.learnJPN.flashcards.repository.FlashcardRepository;
 import tranning.learnJPN.flashcards.repository.FlashcardSetRepository;
@@ -26,6 +29,7 @@ public class VocabularyServiceImpl implements VocabularyService {
     private final VocabularyRepository vocabularyRepository;
     private final FlashcardSetRepository flashcardSetRepository;
     private final FlashcardRepository flashcardRepository;
+    private final UserRepository userRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -50,19 +54,19 @@ public class VocabularyServiceImpl implements VocabularyService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<LessonInfoResponse> getLessons() {
-        List<Object[]> rows = vocabularyRepository.findLessonsSummary();
+    public List<LessonInfoResponse> getLessons(Level level) {
+        List<Object[]> rows = vocabularyRepository.findLessonsSummary(level);
         List<LessonInfoResponse> lessons = new ArrayList<>();
         for (Object[] row : rows) {
             Integer lessonNum = (Integer) row[0];
             String title = (String) row[1];
             Long count = (Long) row[2];
-            Level level = (Level) row[3];
+            Level l = (Level) row[3];
             lessons.add(LessonInfoResponse.builder()
                     .lessonNumber(lessonNum)
                     .lessonTitle(title != null ? title : "Bài " + lessonNum)
                     .totalItems(count)
-                    .level(level)
+                    .level(l)
                     .build());
         }
         return lessons;
@@ -76,6 +80,14 @@ public class VocabularyServiceImpl implements VocabularyService {
 
         FlashcardSet set = flashcardSetRepository.findById(setId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy bộ thẻ Flashcard"));
+
+        // Chỉ chủ bộ thẻ mới được thêm thẻ vào bộ thẻ của mình
+        User user = userRepository.findByEmail(email)
+                .or(() -> userRepository.findByUsername(email))
+                .orElseThrow(() -> new AccessDeniedException("Người dùng không tồn tại"));
+        if (set.getUser() == null || !java.util.Objects.equals(set.getUser().getId(), user.getId())) {
+            throw new AccessDeniedException("Bạn không có quyền thêm thẻ vào bộ thẻ này");
+        }
 
         String front = vocab.getWord();
         if (vocab.getHiragana() != null && !vocab.getHiragana().trim().isEmpty() && !vocab.getHiragana().equals(vocab.getWord())) {

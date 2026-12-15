@@ -14,7 +14,7 @@ public interface VocabularyService {
 
     List<String> getAllTopics();
 
-    List<LessonInfoResponse> getLessons();
+    List<LessonInfoResponse> getLessons(Level level);
 
     void addToFlashcardSet(Long vocabularyId, Long setId, String email);
 }

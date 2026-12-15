@@ -1,452 +1,242 @@
 import { useEffect, useState, useCallback } from "react";
 import axios from "axios";
-import { useNavigate, Link } from "react-router-dom";
 import AppLayout from "../../../shared/components/layout/AppLayout";
+import Icon from "../../../shared/ui/Icon";
+import { Page, PageHeader, Tabs, Button, Badge, LoadingState, EmptyState } from "../../../shared/ui/ui";
+import { Modal, Toast } from "../../../shared/ui/overlay";
+import { useToast } from "../../../shared/ui/hooks";
+import { API_BASE, authHeaders, cx, inputClass } from "../../../shared/ui/utils";
 
-export default function MySetsPage() {
-  const navigate = useNavigate();
-
-  // State
+export default function MyFlashcardsPage() {
   const [mySets, setMySets] = useState([]);
   const [savedSets, setSavedSets] = useState([]);
   const [publicSets, setPublicSets] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("my"); // "my", "saved", "public"
-  const [searchTerm, setSearchTerm] = useState("");
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
-  const [showUnsaveConfirm, setShowUnsaveConfirm] = useState(null);
+  const [tab, setTab] = useState("my");
+  const [search, setSearch] = useState("");
+  const [confirm, setConfirm] = useState(null); // { type: "delete" | "unsave", set }
+  const [busy, setBusy] = useState(false);
+  const [toast, showToast] = useToast();
 
-  // Toast
-  const [toast, setToast] = useState({ show: false, message: "", type: "success" });
-
-  const showToast = (message, type = "success") => {
-    setToast({ show: true, message, type });
-    setTimeout(() => setToast({ show: false, message: "", type: "success" }), 3500);
-  };
-
-  const getAuthHeader = useCallback(() => {
-    const token = localStorage.getItem("token");
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  }, []);
-
-  // Fetch API
-  const fetchMySets = useCallback(async () => {
-    try {
-      const response = await axios.get("http://localhost:8080/api/flashcard-sets/my", {
-        headers: getAuthHeader(),
-      });
-      setMySets(response.data || []);
-    } catch (error) {
-      console.error(error);
-    }
-  }, [getAuthHeader]);
-
-  const fetchSavedSets = useCallback(async () => {
-    try {
-      const response = await axios.get("http://localhost:8080/api/flashcard-sets/saved", {
-        headers: getAuthHeader(),
-      });
-      setSavedSets(response.data || []);
-    } catch (error) {
-      console.error(error);
-    }
-  }, [getAuthHeader]);
-
-  const fetchPublicSets = useCallback(async () => {
-    try {
-      const response = await axios.get("http://localhost:8080/api/flashcard-sets/public", {
-        headers: getAuthHeader(),
-      });
-      setPublicSets(response.data.content || response.data || []);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  }, [getAuthHeader]);
+  const loadMy = useCallback(() => axios.get(`${API_BASE}/flashcard-sets/my`, { headers: authHeaders() }).then((r) => setMySets(r.data || [])), []);
+  const loadSaved = useCallback(() => axios.get(`${API_BASE}/flashcard-sets/saved`, { headers: authHeaders() }).then((r) => setSavedSets(r.data || [])), []);
+  const loadPublic = useCallback(
+    () => axios.get(`${API_BASE}/flashcard-sets/public`, { headers: authHeaders() }).then((r) => setPublicSets(r.data?.content || r.data || [])),
+    []
+  );
 
   useEffect(() => {
-    fetchMySets();
-    fetchSavedSets();
-    fetchPublicSets();
-  }, [fetchMySets, fetchSavedSets, fetchPublicSets]);
+    Promise.allSettled([loadMy(), loadSaved(), loadPublic()]).finally(() => setLoading(false));
+  }, [loadMy, loadSaved, loadPublic]);
 
-  // Delete Set
-  const deleteSet = async (id, title) => {
+  const savedIds = new Set(savedSets.map((s) => s.id));
+
+  const run = async (fn, ok, fail) => {
+    setBusy(true);
     try {
-      await axios.delete(`http://localhost:8080/api/flashcard-sets/${id}`, {
-        headers: getAuthHeader(),
-      });
-      showToast(`Đã xóa bộ thẻ "${title}" thành công!`, "success");
-      fetchMySets();
-      setShowDeleteConfirm(null);
-    } catch (error) {
-      console.error(error);
-      showToast("Xóa bộ thẻ thất bại!", "error");
+      await fn();
+      showToast(ok);
+    } catch {
+      showToast(fail, "error");
+    } finally {
+      setBusy(false);
     }
   };
 
-  // Toggle Public / Private
-  const toggleVisibility = async (id, isPublic) => {
-    try {
-      await axios.put(
-        `http://localhost:8080/api/flashcard-sets/${id}/visibility`,
-        { isPublic: !isPublic },
-        { headers: getAuthHeader() }
-      );
-      showToast(!isPublic ? "Đã chuyển thành bộ thẻ công khai 🌍" : "Đã chuyển về riêng tư 🔒", "success");
-      fetchMySets();
-    } catch (error) {
-      console.error(error);
-      showToast("Cập nhật quyền riêng tư thất bại!", "error");
-    }
-  };
+  const toggleVisibility = (set) =>
+    run(
+      async () => {
+        await axios.put(`${API_BASE}/flashcard-sets/${set.id}/visibility`, { isPublic: !set.isPublic }, { headers: authHeaders() });
+        await Promise.all([loadMy(), loadPublic()]);
+      },
+      set.isPublic ? "Đã chuyển về riêng tư." : "Bộ thẻ đã được chia sẻ công khai.",
+      "Không cập nhật được quyền chia sẻ."
+    );
 
-  // Save / Unsave
-  const saveSet = async (id) => {
-    try {
-      await axios.post(
-        `http://localhost:8080/api/flashcard-sets/${id}/save`,
-        {},
-        { headers: getAuthHeader() }
-      );
-      showToast("Đã lưu bộ thẻ vào danh sách của bạn! ⭐", "success");
-      fetchSavedSets();
-      fetchPublicSets();
-    } catch (error) {
-      console.error(error);
-      showToast("Lưu bộ thẻ thất bại!", "error");
-    }
-  };
+  const saveSet = (set) =>
+    run(
+      async () => {
+        await axios.post(`${API_BASE}/flashcard-sets/${set.id}/save`, {}, { headers: authHeaders() });
+        await loadSaved();
+      },
+      `Đã lưu “${set.title}”.`,
+      "Không lưu được bộ thẻ."
+    );
 
-  const unsaveSet = async (id) => {
-    try {
-      await axios.delete(
-        `http://localhost:8080/api/flashcard-sets/${id}/save`,
-        { headers: getAuthHeader() }
-      );
-      showToast("Đã bỏ lưu bộ thẻ", "success");
-      fetchSavedSets();
-      fetchPublicSets();
-      setShowUnsaveConfirm(null);
-    } catch (error) {
-      console.error(error);
-      showToast("Bỏ lưu thất bại!", "error");
-    }
-  };
-
-  // Current display list based on active tab & search
-  const getCurrentSets = () => {
-    const list = activeTab === "my" ? mySets : activeTab === "saved" ? savedSets : publicSets;
-
-    if (!searchTerm.trim()) return list;
-    return list.filter(
-      (s) =>
-        s.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        s.description?.toLowerCase().includes(searchTerm.toLowerCase())
+  const confirmAction = () => {
+    if (!confirm) return;
+    const { type, set } = confirm;
+    run(
+      async () => {
+        if (type === "delete") {
+          await axios.delete(`${API_BASE}/flashcard-sets/${set.id}`, { headers: authHeaders() });
+          await Promise.all([loadMy(), loadPublic()]);
+        } else {
+          await axios.delete(`${API_BASE}/flashcard-sets/${set.id}/unsave`, { headers: authHeaders() });
+          await loadSaved();
+        }
+        setConfirm(null);
+      },
+      type === "delete" ? `Đã xoá “${set.title}”.` : `Đã bỏ lưu “${set.title}”.`,
+      type === "delete" ? "Không xoá được bộ thẻ." : "Không bỏ lưu được."
     );
   };
 
-  const displaySets = getCurrentSets();
+  const list = tab === "my" ? mySets : tab === "saved" ? savedSets : publicSets;
+  const q = search.trim().toLowerCase();
+  const shown = q ? list.filter((s) => s.title?.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q)) : list;
 
   return (
     <AppLayout activePage="flashcards">
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-7">
-        
-        {/* ========================================================= */}
-        {/* HEADER SECTION */}
-        {/* ========================================================= */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200/80 pb-6">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold border border-indigo-200/60">
-              <span>🃏</span> Spaced Repetition (SRS)
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-              Thư viện bộ thẻ Flashcards
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-600 font-medium">
-              Ôn luyện lặp lại ngắt quãng khoa học, lật thẻ 3D và theo dõi tỉ lệ ghi nhớ dài hạn.
-            </p>
-          </div>
+      <Toast toast={toast} />
+      <Page wide>
+        <PageHeader
+          title="Bộ thẻ"
+          description="Quản lý bộ thẻ của bạn, lưu bộ thẻ do cộng đồng chia sẻ và bắt đầu học."
+          actions={
+            <Button to="/create-set" icon="plus">
+              Tạo bộ thẻ
+            </Button>
+          }
+        />
 
-          <Link
-            to="/create-set"
-            className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 hover:scale-105 transition-all flex items-center gap-2 self-start md:self-auto"
-          >
-            <span>➕</span> Tạo bộ thẻ mới
-          </Link>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <Tabs
+            className="flex-1"
+            items={[
+              { id: "my", label: "Của tôi", count: mySets.length },
+              { id: "saved", label: "Đã lưu", count: savedSets.length },
+              { id: "public", label: "Cộng đồng", count: publicSets.length },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+          <div className="relative sm:w-64">
+            <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm bộ thẻ" className={cx(inputClass, "pl-9")} />
+          </div>
         </div>
 
-        {/* ========================================================= */}
-        {/* TABS & SEARCH CONTROLS */}
-        {/* ========================================================= */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-          
-          {/* Segmented Control Tabs */}
-          <div className="flex gap-1.5 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80 self-start">
-            <button
-              onClick={() => setActiveTab("my")}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 ${
-                activeTab === "my"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>🃏</span> Bộ thẻ của tôi
-              <span className="px-1.5 py-0.2 rounded-md bg-indigo-50 text-indigo-600 text-[10px]">
-                {mySets.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("saved")}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 ${
-                activeTab === "saved"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>⭐</span> Đã lưu
-              <span className="px-1.5 py-0.2 rounded-md bg-amber-50 text-amber-600 text-[10px]">
-                {savedSets.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("public")}
-              className={`px-4 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 ${
-                activeTab === "public"
-                  ? "bg-white text-indigo-700 shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <span>🌐</span> Cộng đồng
-              <span className="px-1.5 py-0.2 rounded-md bg-emerald-50 text-emerald-600 text-[10px]">
-                {publicSets.length}
-              </span>
-            </button>
-          </div>
-
-          {/* Search Input */}
-          <div className="relative min-w-[240px]">
-            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
-            <input
-              type="text"
-              placeholder="Tìm kiếm bộ thẻ..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition"
-            />
-          </div>
-
-        </div>
-
-        {/* ========================================================= */}
-        {/* FLASHCARD SETS GRID */}
-        {/* ========================================================= */}
         {loading ? (
-          <div className="py-20 text-center">
-            <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Đang tải bộ thẻ...</p>
-          </div>
-        ) : displaySets.length === 0 ? (
-          <div className="p-12 rounded-3xl bg-white border border-slate-200/80 text-center space-y-4">
-            <span className="text-4xl">🃏</span>
-            <h3 className="font-extrabold text-base text-slate-800">
-              {activeTab === "my"
-                ? "Bạn chưa có bộ thẻ nào"
-                : activeTab === "saved"
-                ? "Chưa có bộ thẻ nào được lưu"
-                : "Không tìm thấy bộ thẻ cộng đồng"}
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              {activeTab === "my"
-                ? "Tạo bộ thẻ đầu tiên của bạn hoặc thêm từ vựng/kanji từ kho bài học để bắt đầu ôn tập nhé!"
-                : "Khám phá các bộ thẻ cộng đồng để lưu lại và luyện tập mỗi ngày."}
-            </p>
-            {activeTab === "my" && (
-              <Link
-                to="/create-set"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-indigo-600 text-white font-bold text-xs shadow-md shadow-indigo-500/20"
-              >
-                <span>➕</span> Tạo bộ thẻ ngay
-              </Link>
-            )}
-          </div>
+          <LoadingState />
+        ) : shown.length === 0 ? (
+          <EmptyState
+            icon="cards"
+            title={q ? "Không tìm thấy bộ thẻ phù hợp" : tab === "my" ? "Bạn chưa có bộ thẻ nào" : tab === "saved" ? "Chưa lưu bộ thẻ nào" : "Chưa có bộ thẻ cộng đồng"}
+            description={!q && tab === "my" ? "Tạo bộ thẻ đầu tiên, hoặc lưu từ vựng và Kanji vào bộ thẻ khi học." : !q && tab === "saved" ? "Khám phá tab Cộng đồng để lưu bộ thẻ người khác chia sẻ." : undefined}
+            action={
+              !q && tab === "my" ? (
+                <Button to="/create-set" icon="plus">
+                  Tạo bộ thẻ
+                </Button>
+              ) : !q && tab === "saved" ? (
+                <Button variant="secondary" onClick={() => setTab("public")}>
+                  Xem cộng đồng
+                </Button>
+              ) : null
+            }
+          />
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {displaySets.map((set) => {
-              const cardCount = set.cards?.length || set.cardCount || 0;
-              const isOwner = activeTab === "my";
-
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {shown.map((set) => {
+              const count = set.cardCount ?? set.totalCards ?? set.cards?.length ?? 0;
+              const own = tab === "my" || set.isOwner;
               return (
-                <div
-                  key={set.id}
-                  className="group relative p-6 rounded-3xl bg-white border border-slate-200/90 hover:border-indigo-400 hover:shadow-xl hover:shadow-indigo-500/5 transition-all flex flex-col justify-between"
-                >
-                  {/* Card Header: Visibility & Menu */}
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-3">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-black border border-indigo-200/60">
-                          {cardCount} thẻ
-                        </span>
-                        {isOwner ? (
-                          <button
-                            onClick={() => toggleVisibility(set.id, set.isPublic)}
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition ${
-                              set.isPublic
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-slate-100 text-slate-600 border-slate-200"
-                            }`}
-                            title="Click để đổi trạng thái"
-                          >
-                            {set.isPublic ? "🌍 Công khai" : "🔒 Riêng tư"}
-                          </button>
-                        ) : (
-                          <span className="text-[10px] font-semibold text-slate-500">
-                            Bởi {set.authorUsername || "Cộng đồng"}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Owner Delete or Public Bookmark */}
-                      {isOwner ? (
-                        <button
-                          onClick={() => setShowDeleteConfirm(set)}
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
-                          title="Xóa bộ thẻ"
-                        >
-                          🗑️
-                        </button>
-                      ) : activeTab === "saved" ? (
-                        <button
-                          onClick={() => setShowUnsaveConfirm(set)}
-                          className="p-1.5 rounded-xl text-amber-500 hover:text-amber-700 hover:bg-amber-50 transition"
-                          title="Bỏ lưu"
-                        >
-                          ⭐
-                        </button>
+                <div key={set.id} className="flex flex-col rounded-xl border border-ink-200/80 bg-white shadow-card">
+                  <div className="flex-1 p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="line-clamp-2 text-base font-semibold text-ink-900">{set.title}</h3>
+                      {own ? (
+                        <Badge tone={set.isPublic ? "blue" : "neutral"}>
+                          <Icon name={set.isPublic ? "globe" : "lock"} className="h-3 w-3" />
+                          {set.isPublic ? "Công khai" : "Riêng tư"}
+                        </Badge>
                       ) : (
-                        <button
-                          onClick={() => saveSet(set.id)}
-                          className="p-1.5 rounded-xl text-slate-400 hover:text-amber-500 hover:bg-amber-50 transition"
-                          title="Lưu bộ thẻ"
-                        >
-                          ☆
-                        </button>
+                        savedIds.has(set.id) && <Badge tone="green">Đã lưu</Badge>
                       )}
                     </div>
-
-                    {/* Title & Description */}
-                    <h3 className="font-black text-lg text-slate-900 group-hover:text-indigo-600 transition line-clamp-1 mb-1">
-                      {set.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 font-medium line-clamp-2 leading-relaxed">
-                      {set.description || "Bộ thẻ ôn tập tiếng Nhật hiệu quả với phương pháp SRS."}
+                    {set.description && <p className="mt-1.5 line-clamp-2 text-sm text-ink-500">{set.description}</p>}
+                    <p className="mt-4 text-xs text-ink-500">
+                      <span className="font-semibold text-ink-800">{count}</span> thẻ
+                      {!own && (set.authorName || set.authorUsername) && <> · bởi {set.authorName || set.authorUsername}</>}
                     </p>
                   </div>
 
-                  {/* Card Bottom CTA */}
-                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-600">
-                      Spaced Repetition
-                    </span>
-
-                    <button
-                      onClick={() => navigate(`/flashcards/${set.id}/study`)}
-                      disabled={cardCount === 0}
-                      className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 disabled:opacity-40 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 hover:scale-105 transition-all flex items-center gap-1.5"
-                    >
-                      <span>🚀 Học ngay</span>
-                    </button>
+                  <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-3">
+                    <Button size="sm" to={`/flashcards/${set.id}/study`} icon="play" disabled={count === 0}>
+                      Học
+                    </Button>
+                    <Button size="sm" variant="secondary" to={`/flashcards/${set.id}/quiz`} disabled={count === 0}>
+                      Kiểm tra
+                    </Button>
+                    <div className="ml-auto flex items-center gap-1">
+                      {tab === "my" && (
+                        <>
+                          <IconAction icon={set.isPublic ? "lock" : "globe"} title={set.isPublic ? "Chuyển về riêng tư" : "Chia sẻ công khai"} onClick={() => toggleVisibility(set)} disabled={busy} />
+                          <IconAction icon="trash" title="Xoá bộ thẻ" onClick={() => setConfirm({ type: "delete", set })} danger />
+                        </>
+                      )}
+                      {tab === "saved" && <IconAction icon="x" title="Bỏ lưu" onClick={() => setConfirm({ type: "unsave", set })} />}
+                      {tab === "public" && !own && !savedIds.has(set.id) && (
+                        <Button size="sm" variant="ghost" icon="bookmark" onClick={() => saveSet(set)} disabled={busy}>
+                          Lưu
+                        </Button>
+                      )}
+                    </div>
                   </div>
-
                 </div>
               );
             })}
           </div>
         )}
+      </Page>
 
-        {/* ========================================================= */}
-        {/* DELETE CONFIRM MODAL */}
-        {/* ========================================================= */}
-        {showDeleteConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="relative w-full max-w-sm rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl z-10 space-y-4">
-              <div className="text-center space-y-2">
-                <span className="text-4xl">⚠️</span>
-                <h3 className="text-base font-black text-slate-900">Xác nhận xóa bộ thẻ</h3>
-                <p className="text-xs text-slate-600">
-                  Bạn có chắc muốn xóa vĩnh viễn bộ thẻ <strong className="text-slate-900 font-bold">"{showDeleteConfirm.title}"</strong>? Toàn bộ thẻ trong bộ sẽ bị xóa.
-                </p>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => setShowDeleteConfirm(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  onClick={() => deleteSet(showDeleteConfirm.id, showDeleteConfirm.title)}
-                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-sm"
-                >
-                  Xác nhận xóa
-                </button>
-              </div>
-            </div>
+      <Modal
+        open={!!confirm}
+        onClose={() => setConfirm(null)}
+        size="sm"
+        title={confirm?.type === "delete" ? "Xoá bộ thẻ" : "Bỏ lưu bộ thẻ"}
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => setConfirm(null)}>
+              Huỷ
+            </Button>
+            <Button variant={confirm?.type === "delete" ? "primary" : "dark"} onClick={confirmAction} disabled={busy}>
+              {confirm?.type === "delete" ? "Xoá vĩnh viễn" : "Bỏ lưu"}
+            </Button>
           </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* UNSAVE CONFIRM MODAL */}
-        {/* ========================================================= */}
-        {showUnsaveConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="relative w-full max-w-sm rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl z-10 space-y-4">
-              <div className="text-center space-y-2">
-                <span className="text-4xl">⭐</span>
-                <h3 className="text-base font-black text-slate-900">Bỏ lưu bộ thẻ</h3>
-                <p className="text-xs text-slate-600">
-                  Bạn có chắc muốn bỏ lưu bộ thẻ <strong className="text-slate-900 font-bold">"{showUnsaveConfirm.title}"</strong> khỏi danh sách yêu thích?
-                </p>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => setShowUnsaveConfirm(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-                >
-                  Hủy
-                </button>
-                <button
-                  onClick={() => unsaveSet(showUnsaveConfirm.id)}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-sm"
-                >
-                  Xác nhận bỏ lưu
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Toast */}
-        {toast.show && (
-          <div
-            className={`fixed bottom-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-bold border animate-in slide-in-from-bottom duration-200 ${
-              toast.type === "error"
-                ? "bg-rose-50 border-rose-300 text-rose-800"
-                : "bg-emerald-50 border-emerald-300 text-emerald-800"
-            }`}
-          >
-            <span>{toast.type === "error" ? "⚠️" : "✅"}</span>
-            <span>{toast.message}</span>
-          </div>
-        )}
-
-      </div>
+        }
+      >
+        <p className="p-5 text-sm leading-relaxed text-ink-700">
+          {confirm?.type === "delete" ? (
+            <>
+              Bộ thẻ <b>“{confirm?.set.title}”</b> cùng toàn bộ thẻ và lịch sử học sẽ bị xoá. Không thể hoàn tác.
+            </>
+          ) : (
+            <>
+              Bỏ <b>“{confirm?.set.title}”</b> khỏi danh sách đã lưu? Bạn có thể lưu lại bất cứ lúc nào.
+            </>
+          )}
+        </p>
+      </Modal>
     </AppLayout>
+  );
+}
+
+function IconAction({ icon, title, onClick, disabled, danger }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={title}
+      onClick={onClick}
+      disabled={disabled}
+      className={cx(
+        "grid h-8 w-8 place-items-center rounded-lg text-ink-400 transition-colors disabled:opacity-40",
+        danger ? "hover:bg-brand-50 hover:text-brand-700" : "hover:bg-ink-100 hover:text-ink-800"
+      )}
+    >
+      <Icon name={icon} className="h-4 w-4" />
+    </button>
   );
 }

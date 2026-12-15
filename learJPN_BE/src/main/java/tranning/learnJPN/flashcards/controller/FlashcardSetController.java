@@ -29,7 +29,7 @@ public class FlashcardSetController {
         return ResponseEntity.ok("Tạo bộ thẻ thành công");
     }
 
-    @GetMapping("/my")
+    @GetMapping({"/my", "/my-sets"})
     public ResponseEntity<List<FlashcardSetResponse>> getMySets(
             Authentication authentication
     ) {

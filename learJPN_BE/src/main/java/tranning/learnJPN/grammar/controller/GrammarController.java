@@ -32,8 +32,8 @@ public class GrammarController {
     }
 
     @GetMapping("/lessons")
-    public List<LessonInfoResponse> getLessons() {
-        return grammarService.getLessons();
+    public List<LessonInfoResponse> getLessons(@RequestParam(required = false) Level level) {
+        return grammarService.getLessons(level);
     }
 
     @GetMapping("/{id}")
@@ -52,7 +52,7 @@ public class GrammarController {
             @RequestBody AddGrammarToSetRequest request,
             Authentication authentication
     ) {
-        String email = authentication != null ? authentication.getName() : "user";
+        String email = authentication.getName();
         grammarService.addToFlashcardSet(id, request.getSetId(), email);
         return ResponseEntity.ok(Map.of("message", "Đã thêm điểm ngữ pháp vào bộ thẻ Flashcard thành công!"));
     }

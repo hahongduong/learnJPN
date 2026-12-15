@@ -14,7 +14,7 @@ public interface GrammarService {
 
     List<String> getAllTopics();
 
-    List<LessonInfoResponse> getLessons();
+    List<LessonInfoResponse> getLessons(Level level);
 
     void addToFlashcardSet(Long grammarId, Long setId, String email);
 }

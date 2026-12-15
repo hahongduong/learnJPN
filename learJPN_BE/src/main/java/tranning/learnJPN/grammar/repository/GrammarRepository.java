@@ -10,15 +10,19 @@ import java.util.List;
 
 public interface GrammarRepository extends JpaRepository<Grammar, Long> {
 
+    long countByJlptLevel(Level level);
+
+    List<Grammar> findTop5ByJlptLevelOrderByIdAsc(Level level);
+
     @Query("SELECT DISTINCT g.topic FROM Grammar g WHERE g.topic IS NOT NULL AND g.topic <> ''")
     List<String> findDistinctTopics();
 
     @Query("SELECT g.lessonNumber, g.lessonTitle, COUNT(g), g.jlptLevel " +
            "FROM Grammar g " +
-           "WHERE g.lessonNumber IS NOT NULL " +
+           "WHERE g.lessonNumber IS NOT NULL AND (:level IS NULL OR g.jlptLevel = :level) " +
            "GROUP BY g.lessonNumber, g.lessonTitle, g.jlptLevel " +
            "ORDER BY g.lessonNumber ASC")
-    List<Object[]> findLessonsSummary();
+    List<Object[]> findLessonsSummary(@Param("level") Level level);
 
     @Query("SELECT g FROM Grammar g WHERE " +
            "(:lesson IS NULL OR g.lessonNumber = :lesson) AND " +

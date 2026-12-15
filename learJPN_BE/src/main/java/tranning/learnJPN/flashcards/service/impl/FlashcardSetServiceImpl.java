@@ -13,6 +13,9 @@ import tranning.learnJPN.flashcards.entity.FlashcardStudySession;
 import tranning.learnJPN.flashcards.entity.SavedFlashcardSet;
 import tranning.learnJPN.flashcards.repository.*;
 import tranning.learnJPN.flashcards.service.FlashcardSetService;
+import tranning.learnJPN.srs.algorithm.Fsrs;
+import tranning.learnJPN.srs.repository.CardSrsStateRepository;
+import tranning.learnJPN.srs.service.SrsService;
 
 import java.time.LocalDateTime;
 import java.util.*;
@@ -28,6 +31,8 @@ public class FlashcardSetServiceImpl implements FlashcardSetService {
     private final SavedFlashcardSetRepository savedFlashcardSetRepository;
     private final FlashcardStudySessionRepository studySessionRepository;
     private final FlashcardStudyRecordRepository studyRecordRepository;
+    private final SrsService srsService;
+    private final CardSrsStateRepository srsStateRepository;
 
     private User getUserByPrincipal(String principal) {
         return userRepository.findByEmail(principal)
@@ -220,7 +225,11 @@ public class FlashcardSetServiceImpl implements FlashcardSetService {
             throw new RuntimeException("Chỉ tác giả mới có quyền xóa bộ thẻ này");
         }
 
-        // Xóa bản ghi đã lưu của người khác trước
+        // Xóa mọi dữ liệu tham chiếu tới bộ thẻ / thẻ trước, nếu không sẽ vướng khóa ngoại:
+        // lịch sử ôn -> phiên học -> lịch ôn SRS -> bản lưu của người khác
+        studyRecordRepository.deleteByFlashcardSetId(setId);
+        studySessionRepository.deleteByFlashcardSetIdBulk(setId);
+        srsStateRepository.deleteByFlashcardSetId(setId);
         savedFlashcardSetRepository.deleteByFlashcardSetId(setId);
         flashcardSetRepository.delete(set);
     }
@@ -346,6 +355,17 @@ public class FlashcardSetServiceImpl implements FlashcardSetService {
 
         Flashcard card = flashcardRepository.findById(request.getCardId())
                 .orElseThrow(() -> new RuntimeException("Thẻ không tồn tại"));
+
+        if (card.getFlashcardSet() == null || session.getFlashcardSet() == null
+                || !Objects.equals(card.getFlashcardSet().getId(), session.getFlashcardSet().getId())) {
+            throw new RuntimeException("Thẻ không thuộc bộ thẻ của phiên học này");
+        }
+
+        // Cập nhật lịch ôn lặp lại ngắt quãng (FSRS) theo đánh giá của người học
+        Fsrs.Rating rating = Fsrs.Rating.parse(request.getRating());
+        if (rating != null) {
+            srsService.applyReview(user, card, rating, LocalDateTime.now());
+        }
 
         FlashcardStudyRecord record = FlashcardStudyRecord.builder()
                 .session(session)

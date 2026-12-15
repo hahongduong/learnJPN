@@ -23,25 +23,29 @@ public class Vocabulary {
 
     private String romaji;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "meaning_vi", columnDefinition = "TEXT")
     private String meaningVi;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "example_sentence", columnDefinition = "TEXT")
     private String exampleSentence;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "example_translation", columnDefinition = "TEXT")
     private String exampleTranslation;
 
+    @Column(name = "part_of_speech")
     private String partOfSpeech;
 
     private String topic;
 
     private String kanji;
 
+    @Column(name = "lesson_number")
     private Integer lessonNumber;
 
+    @Column(name = "lesson_title")
     private String lessonTitle;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "jlpt_level")
     private Level jlptLevel;
 }

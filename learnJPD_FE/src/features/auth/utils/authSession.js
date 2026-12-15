@@ -130,7 +130,7 @@ export function handleSessionExpired(customMessage) {
   sessionStorage.setItem(
     "auth_expired_notice",
     customMessage ||
-      "Bạn đã không thao tác trên trang web trong 1 tiếng. Phiên đăng nhập đã tự động kết thúc để bảo mật."
+      "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại để tiếp tục học."
   );
 
   // Điều hướng về trang đăng nhập nếu chưa ở đó
@@ -239,7 +239,7 @@ export function startSessionWatcher() {
     if (token) {
       if (isUserIdleTooLong() || !isTokenValid()) {
         handleSessionExpired(
-          "Bạn đã không thao tác trên trang web trong 1 tiếng. Phiên đăng nhập đã tự động kết thúc để bảo mật."
+          "Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại để tiếp tục học."
         );
       }
     }

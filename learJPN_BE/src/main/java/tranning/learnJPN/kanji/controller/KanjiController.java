@@ -34,8 +34,8 @@ public class KanjiController {
     }
 
     @GetMapping("/lessons")
-    public List<LessonInfoResponse> getLessons() {
-        return kanjiService.getLessons();
+    public List<LessonInfoResponse> getLessons(@RequestParam(required = false) Level level) {
+        return kanjiService.getLessons(level);
     }
 
     @GetMapping("/{id}")
@@ -49,7 +49,7 @@ public class KanjiController {
             @RequestBody AddKanjiToSetRequest request,
             Authentication authentication
     ) {
-        String email = authentication != null ? authentication.getName() : "user";
+        String email = authentication.getName();
         kanjiService.addToFlashcardSet(id, request.getSetId(), email);
         return ResponseEntity.ok(Map.of("message", "Đã thêm chữ Kanji vào bộ thẻ Flashcard thành công!"));
     }
@@ -63,10 +63,5 @@ public class KanjiController {
     @GetMapping("/search")
     public List<Kanji> searchLegacy(@RequestParam String keyword) {
         return kanjiRepository.findByKanjiContaining(keyword);
-    }
-
-    @PostMapping
-    public Kanji createLegacy(@RequestBody Kanji kanji) {
-        return kanjiRepository.save(kanji);
     }
 }

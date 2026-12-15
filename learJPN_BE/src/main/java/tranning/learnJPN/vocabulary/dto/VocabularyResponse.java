@@ -22,4 +22,29 @@ public class VocabularyResponse {
     private Integer lessonNumber;
     private String lessonTitle;
     private Level jlptLevel;
+
+    // Các alias getters để tương thích 100% với Frontend
+    public String getMeaning() {
+        return meaningVi;
+    }
+
+    public String getFurigana() {
+        return hiragana;
+    }
+
+    public String getWordType() {
+        return partOfSpeech;
+    }
+
+    public String getExample() {
+        return exampleSentence;
+    }
+
+    public String getExampleMeaning() {
+        return exampleTranslation;
+    }
+
+    public Level getLevel() {
+        return jlptLevel;
+    }
 }

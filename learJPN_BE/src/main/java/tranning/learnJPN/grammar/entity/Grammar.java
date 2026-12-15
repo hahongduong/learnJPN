@@ -22,22 +22,25 @@ public class Grammar {
 
     private String structure;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "meaning_vi", columnDefinition = "TEXT")
     private String meaningVi;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "jlpt_level")
     private Level jlptLevel;
 
     private String topic;
 
+    @Column(name = "lesson_number")
     private Integer lessonNumber;
 
+    @Column(name = "lesson_title")
     private String lessonTitle;
 
     @Column(columnDefinition = "TEXT")
     private String explanation;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "caution_notes", columnDefinition = "TEXT")
     private String cautionNotes;
 
     @Column(columnDefinition = "TEXT")

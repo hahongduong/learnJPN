@@ -1,452 +1,488 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import { useNavigate, Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { isTokenValid, clearAuthStorage } from "../../auth/utils/authSession";
+import Icon from "../../../shared/ui/Icon";
+import { Logo, Button, Card, LevelBadge, SpeakButton } from "../../../shared/ui/ui";
+import { API_BASE, authHeaders } from "../../../shared/ui/utils";
 
-export default function JapaneseAIHomePage() {
+const FALLBACK_WORDS = [
+  { id: 1, word: "勉強", reading: "べんきょう", meaning: "Học tập", level: "N5" },
+  { id: 2, word: "約束", reading: "やくそく", meaning: "Lời hứa, cuộc hẹn", level: "N4" },
+  { id: 3, word: "感謝", reading: "かんしゃ", meaning: "Biết ơn, cảm tạ", level: "N3" },
+];
+
+const FALLBACK_KANJI = [
+  { id: 1, kanji: "日", hanViet: "NHẬT", meaning: "Mặt trời, ngày", onyomi: "ニチ、ジツ" },
+  { id: 2, kanji: "本", hanViet: "BẢN", meaning: "Gốc, sách", onyomi: "ホン" },
+  { id: 3, kanji: "学", hanViet: "HỌC", meaning: "Học tập", onyomi: "ガク" },
+];
+
+const FEATURES = [
+  {
+    icon: "review",
+    title: "Ôn tập mỗi ngày",
+    text: "Mỗi ngày hệ thống chuẩn bị sẵn những thẻ bạn cần ôn. Chỉ 10–15 phút là đủ để nhớ lâu.",
+  },
+  {
+    icon: "bridge",
+    title: "Kanji qua âm Hán Việt",
+    text: "Tận dụng vốn từ Hán Việt sẵn có để đoán cách đọc và nghĩa của Kanji nhanh hơn người học khác.",
+  },
+  {
+    icon: "book",
+    title: "Từ vựng theo bài học",
+    text: "Từ vựng chia theo cấp độ JLPT và từng bài, có phát âm, ví dụ và lưu ngay vào bộ thẻ.",
+  },
+  {
+    icon: "grammar",
+    title: "Ngữ pháp rõ ràng",
+    text: "Mỗi mẫu câu có cấu trúc, cách dùng và ví dụ song ngữ, sắp xếp từ N5 đến N1.",
+  },
+  {
+    icon: "reading",
+    title: "Đọc hiểu theo cấp độ",
+    text: "Bài đọc ngắn có câu hỏi kiểm tra, giúp bạn làm quen với dạng đề thi thật.",
+  },
+  {
+    icon: "sparkles",
+    title: "Trợ lý giải đáp",
+    text: "Hỏi bất kỳ điều gì về tiếng Nhật và nhận giải thích bằng tiếng Việt, kèm ví dụ cụ thể.",
+  },
+];
+
+const ROADMAP = [
+  { level: "N5", title: "Nền tảng", text: "Kana, khoảng 800 từ, 100 Kanji và ngữ pháp cơ bản." },
+  { level: "N4", title: "Giao tiếp hằng ngày", text: "Mở rộng 1.500 từ, 300 Kanji, đọc hội thoại đơn giản." },
+  { level: "N3", title: "Trung cấp", text: "Đọc hiểu văn bản ngắn, diễn đạt ý kiến cá nhân." },
+  { level: "N2–N1", title: "Nâng cao", text: "Báo chí, văn bản công việc và học thuật." },
+];
+
+const HAN_VIET_EXAMPLES = [
+  { word: "学生", parts: "HỌC · SINH", reading: "がくせい", meaning: "học sinh" },
+  { word: "電話", parts: "ĐIỆN · THOẠI", reading: "でんわ", meaning: "điện thoại" },
+  { word: "大学", parts: "ĐẠI · HỌC", reading: "だいがく", meaning: "đại học" },
+];
+
+function mapWords(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((x) => x && typeof x === "object")
+    .map((x, i) => ({
+      id: x.id || i,
+      word: x.word || x.kanji || "",
+      reading: x.hiragana || x.romaji || "",
+      meaning: x.meaningVi || x.meaning || "",
+      level: x.jlptLevel || x.level || "",
+    }))
+    .filter((x) => x.word);
+}
+
+function mapKanji(raw) {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((x) => x && typeof x === "object")
+    .map((x, i) => ({
+      id: x.id || i,
+      kanji: x.kanji || x.kanjiChar || x.kanji_char || "",
+      hanViet: x.hanViet || "",
+      meaning: x.meaningVi || x.meaning || "",
+      onyomi: x.onyomi || "",
+    }))
+    .filter((x) => x.kanji);
+}
+
+export default function LandingPage() {
   const navigate = useNavigate();
-
-  // Auth State
   const [isLoggedIn, setIsLoggedIn] = useState(() => isTokenValid() && !!localStorage.getItem("userEmail"));
-  const [userEmail, setUserEmail] = useState(() => isTokenValid() ? (localStorage.getItem("userEmail") || "") : "");
+  const [stats, setStats] = useState({ totalVocabulary: null, totalKanji: null, totalGrammar: null });
+  const [words, setWords] = useState(FALLBACK_WORDS);
+  const [kanji, setKanji] = useState(FALLBACK_KANJI);
 
-  // Home API Data
-  const [homeData, setHomeData] = useState({
-    totalVocabulary: 120,
-    totalKanji: 85,
-    totalUsers: 1450,
-    featuredWords: [
-      { id: 1, word: "勉強", romaji: "benkyou", meaning: "Học tập", level: "N5", example: "毎日日本語を勉強します。" },
-      { id: 2, word: "約束", romaji: "yakusoku", meaning: "Lời hứa, hẹn ước", level: "N4", example: "友達と約束があります。" },
-      { id: 3, word: "感謝", romaji: "kansha", meaning: "Biết ơn, cảm tạ", level: "N3", example: "先生に心から感謝します。" },
-    ],
-    featuredKanji: [
-      { id: 1, kanji: "日", onyomi: "NICHI, JITSU", kunyomi: "hi, bi, ka", meaning: "Nhật, Mặt trời, Ngày", strokes: 4, level: "N5" },
-      { id: 2, kanji: "本", onyomi: "HON", kunyomi: "moto", meaning: "Bản, Gốc rễ, Sách", strokes: 5, level: "N5" },
-      { id: 3, kanji: "学", onyomi: "GAKU", kunyomi: "mana(bu)", meaning: "Học, Học tập", strokes: 8, level: "N5" },
-    ],
-  });
-
-  // AI Sensei Interactive State
-  const [message, setMessage] = useState("");
-  const [reply, setReply] = useState(`「〜てしまう」diễn tả hành động đã hoàn tất hoặc lỡ xảy ra điều đáng tiếc 😅
-Ví dụ:
-宿題を忘れてしまった。
-→ Tôi lỡ quên mang bài tập mất rồi.`);
-  const [loading, setLoading] = useState(false);
-
-  // Fetch Home Data
   useEffect(() => {
-    const fetchHomeData = async () => {
-      try {
-        const response = await axios.get("http://localhost:8080/api/home");
-        if (response.data) {
-          setHomeData(prev => ({
-            ...prev,
-            ...response.data,
-            featuredWords: response.data.featuredWords?.length ? response.data.featuredWords : prev.featuredWords,
-            featuredKanji: response.data.featuredKanji?.length ? response.data.featuredKanji : prev.featuredKanji,
-          }));
-        }
-      } catch (err) {
-        console.log("Sử dụng dữ liệu khởi tạo cho trang chủ:", err);
-      }
-    };
-    fetchHomeData();
+    axios
+      .get(`${API_BASE}/home`)
+      .then(({ data }) => {
+        if (!data) return;
+        setStats({
+          totalVocabulary: data.totalVocabulary ?? null,
+          totalKanji: data.totalKanji ?? null,
+          totalGrammar: data.totalGrammar ?? null,
+        });
+        const w = mapWords(data.featuredWords);
+        const k = mapKanji(data.featuredKanji);
+        if (w.length) setWords(w.slice(0, 4));
+        if (k.length) setKanji(k.slice(0, 4));
+      })
+      .catch(() => {});
   }, []);
 
-  // Hỏi AI Sensei
-  const askAi = async () => {
-    if (!message.trim()) return;
+  const start = () => navigate(isLoggedIn ? "/home" : "/login?mode=register");
 
+  return (
+    <div className="min-h-screen bg-paper text-ink-900">
+      {/* Thanh điều hướng */}
+      <header className="sticky top-0 z-40 border-b border-ink-200/70 bg-paper/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
+          <Logo />
+          <nav className="hidden items-center gap-8 text-sm font-medium text-ink-600 md:flex">
+            <a href="#tinh-nang" className="hover:text-ink-900">Tính năng</a>
+            <a href="#han-viet" className="hover:text-ink-900">Hán Việt</a>
+            <a href="#lo-trinh" className="hover:text-ink-900">Lộ trình</a>
+            <a href="#tro-ly" className="hover:text-ink-900">Trợ lý</a>
+          </nav>
+          <div className="flex items-center gap-2">
+            {isLoggedIn ? (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    clearAuthStorage();
+                    setIsLoggedIn(false);
+                  }}
+                >
+                  Đăng xuất
+                </Button>
+                <Button to="/home" size="sm" iconRight="arrowRight">
+                  Vào học
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button to="/login" variant="ghost" size="sm">
+                  Đăng nhập
+                </Button>
+                <Button to="/login?mode=register" size="sm">
+                  Bắt đầu miễn phí
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        <div className="bg-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]" />
+        <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.15fr_1fr] lg:pb-28 lg:pt-24">
+          <div>
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-ink-200 bg-white px-3 py-1 text-xs font-semibold text-ink-600 shadow-card">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-600" />
+              Nền tảng học tiếng Nhật cho người Việt
+            </p>
+            <h1 className="text-[40px] font-bold leading-[1.1] tracking-tight text-ink-950 sm:text-[56px]">
+              Học tiếng Nhật bài bản.
+              <br />
+              <span className="text-brand-600">Nhớ lâu</span> từ ngày đầu.
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-600">
+              Từ vựng, Kanji, ngữ pháp và đọc hiểu theo lộ trình JLPT N5 → N1. Mỗi ngày một kế hoạch ôn tập ngắn,
+              cùng trợ lý giải đáp bằng tiếng Việt bất cứ lúc nào.
+            </p>
+            <div className="mt-9 flex flex-wrap gap-3">
+              <Button size="lg" onClick={start} iconRight="arrowRight">
+                {isLoggedIn ? "Tiếp tục học" : "Bắt đầu miễn phí"}
+              </Button>
+              <Button size="lg" variant="secondary" onClick={() => document.getElementById("tinh-nang")?.scrollIntoView()}>
+                Xem tính năng
+              </Button>
+            </div>
+            <dl className="mt-12 grid max-w-lg grid-cols-3 gap-6 border-t border-ink-200 pt-6">
+              {[
+                [stats.totalVocabulary, "Từ vựng"],
+                [stats.totalKanji, "Chữ Kanji"],
+                [stats.totalGrammar, "Mẫu ngữ pháp"],
+              ].map(([n, label]) => (
+                <div key={label}>
+                  <dt className="text-xs font-medium text-ink-500">{label}</dt>
+                  <dd className="mt-1 text-2xl font-bold tracking-tight text-ink-900">{n != null ? n.toLocaleString("vi-VN") : "—"}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* Minh hoạ sản phẩm: thẻ ôn tập */}
+          <div className="relative mx-auto w-full max-w-md">
+            <div className="absolute -right-4 -top-4 h-full w-full rounded-2xl border border-ink-200 bg-white/60" />
+            <Card className="relative overflow-hidden rounded-2xl p-0 shadow-pop">
+              <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5">
+                <span className="text-xs font-semibold text-ink-500">Ôn tập hôm nay</span>
+                <span className="text-xs font-semibold text-ink-900">12 / 30</span>
+              </div>
+              <div className="px-8 py-10 text-center">
+                <p className="font-jp text-[72px] font-bold leading-none text-ink-950">学生</p>
+                <p className="mt-4 font-jp text-lg text-ink-600">がくせい</p>
+                <div className="mx-auto my-5 h-px w-16 bg-ink-200" />
+                <p className="text-lg font-semibold text-ink-900">Học sinh, sinh viên</p>
+                <p className="mt-1 text-sm font-semibold tracking-wide text-brand-600">HỌC · SINH</p>
+              </div>
+              <div className="grid grid-cols-4 gap-px border-t border-ink-100 bg-ink-100 text-center text-xs font-semibold">
+                {[
+                  ["Quên", "text-brand-700"],
+                  ["Khó", "text-amber-700"],
+                  ["Nhớ", "text-emerald-700"],
+                  ["Dễ", "text-sky-700"],
+                ].map(([l, c]) => (
+                  <span key={l} className={`bg-white py-3 ${c}`}>
+                    {l}
+                  </span>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Tính năng */}
+      <section id="tinh-nang" className="scroll-mt-16 border-t border-ink-200/70 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
+          <SectionTitle
+            eyebrow="Tính năng"
+            title="Mọi thứ bạn cần trong một nơi"
+            text="Không cần chuyển qua lại giữa nhiều ứng dụng. Học, luyện và ôn tập liền mạch trên cùng một nền tảng."
+          />
+          <div className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-ink-200 bg-ink-200 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map((f) => (
+              <div key={f.title} className="bg-white p-7">
+                <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
+                  <Icon name={f.icon} className="h-5 w-5" />
+                </span>
+                <h3 className="mt-5 text-base font-semibold text-ink-900">{f.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-500">{f.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Hán Việt */}
+      <section id="han-viet" className="scroll-mt-16 bg-ink-950 text-white">
+        <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-2 lg:py-24">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-400">Lợi thế của người Việt</p>
+            <h2 className="mt-3 text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
+              Bạn đã biết sẵn hàng nghìn từ tiếng Nhật — chỉ là chưa nhận ra.
+            </h2>
+            <p className="mt-5 text-[17px] leading-relaxed text-ink-300">
+              Phần lớn từ Hán trong tiếng Nhật có âm Hán Việt tương ứng. Nhìn 学生, bạn đọc được “học sinh” và đoán
+              ngay nghĩa. NihonAI giúp bạn biến lợi thế đó thành phương pháp học Kanji nhanh và chắc.
+            </p>
+            <Button to={isLoggedIn ? "/han-viet" : "/login?mode=register"} className="mt-8" iconRight="arrowRight">
+              Học Kanji qua Hán Việt
+            </Button>
+          </div>
+          <div className="space-y-3">
+            {HAN_VIET_EXAMPLES.map((e) => (
+              <div key={e.word} className="flex items-center gap-5 rounded-xl border border-white/10 bg-white/[0.04] px-5 py-4">
+                <span className="font-jp text-4xl font-bold">{e.word}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold tracking-wide text-brand-300">{e.parts}</p>
+                  <p className="font-jp text-sm text-ink-400">{e.reading}</p>
+                </div>
+                <span className="text-sm font-medium text-ink-200">{e.meaning}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Nội dung mẫu */}
+      <section className="border-b border-ink-200/70">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
+          <SectionTitle
+            eyebrow="Nội dung"
+            title="Học liệu được biên soạn cẩn thận"
+            text="Mỗi từ có cách đọc, nghĩa tiếng Việt và phát âm chuẩn. Mỗi Kanji có âm Hán Việt và các cách đọc."
+          />
+          <div className="mt-12 grid gap-6 lg:grid-cols-2">
+            <Card className="p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-ink-500">
+                <Icon name="book" className="h-4 w-4" /> Từ vựng
+              </h3>
+              <ul className="divide-y divide-ink-100">
+                {words.map((w) => (
+                  <li key={w.id} className="flex items-center gap-4 py-3.5">
+                    <span className="w-24 shrink-0 font-jp text-xl font-bold text-ink-900">{w.word}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink-800">{w.meaning}</p>
+                      <p className="font-jp text-xs text-ink-500">{w.reading}</p>
+                    </div>
+                    <LevelBadge level={w.level} />
+                    <SpeakButton text={w.word} size="sm" />
+                  </li>
+                ))}
+              </ul>
+            </Card>
+            <Card className="p-6">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-ink-500">
+                <Icon name="kanji" className="h-4 w-4" /> Kanji
+              </h3>
+              <ul className="divide-y divide-ink-100">
+                {kanji.map((k) => (
+                  <li key={k.id} className="flex items-center gap-4 py-3.5">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-ink-50 font-jp text-2xl font-bold text-ink-900">
+                      {k.kanji}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold tracking-wide text-brand-700">{k.hanViet}</p>
+                      <p className="truncate text-sm text-ink-600">{k.meaning}</p>
+                    </div>
+                    <span className="font-jp text-sm text-ink-500">{k.onyomi}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      {/* Lộ trình */}
+      <section id="lo-trinh" className="scroll-mt-16 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
+          <SectionTitle eyebrow="Lộ trình" title="Từ con số 0 đến JLPT N1" text="Chọn cấp độ mục tiêu, nền tảng sẽ sắp xếp nội dung phù hợp cho bạn." />
+          <ol className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {ROADMAP.map((r, i) => (
+              <li key={r.level} className="relative">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-8 w-8 place-items-center rounded-full bg-ink-900 text-xs font-bold text-white">{i + 1}</span>
+                  <span className="h-px flex-1 bg-ink-200" />
+                </div>
+                <p className="mt-5 text-xs font-bold text-brand-600">{r.level}</p>
+                <h3 className="mt-1 text-base font-semibold text-ink-900">{r.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink-500">{r.text}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Trợ lý */}
+      <AssistantDemo isLoggedIn={isLoggedIn} onRequireLogin={() => navigate("/login")} onExpired={() => setIsLoggedIn(false)} />
+
+      {/* Kêu gọi hành động */}
+      <section className="border-t border-ink-200/70">
+        <div className="mx-auto max-w-6xl px-5 py-20 text-center sm:px-8">
+          <h2 className="text-3xl font-bold tracking-tight text-ink-950 sm:text-4xl">Bắt đầu hành trình hôm nay</h2>
+          <p className="mx-auto mt-4 max-w-xl text-[17px] text-ink-500">Tạo tài khoản miễn phí trong 30 giây. Không cần thẻ thanh toán.</p>
+          <Button size="lg" onClick={start} className="mt-8" iconRight="arrowRight">
+            {isLoggedIn ? "Tiếp tục học" : "Tạo tài khoản miễn phí"}
+          </Button>
+        </div>
+      </section>
+
+      <footer className="border-t border-ink-200/70 bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-sm text-ink-500 sm:flex-row sm:px-8">
+          <Logo />
+          <div className="flex gap-6">
+            <a href="#tinh-nang" className="hover:text-ink-900">Tính năng</a>
+            <a href="#lo-trinh" className="hover:text-ink-900">Lộ trình</a>
+            <Link to="/login" className="hover:text-ink-900">Đăng nhập</Link>
+          </div>
+          <p>© {new Date().getFullYear()} NihonAI</p>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function SectionTitle({ eyebrow, title, text }) {
+  return (
+    <div className="max-w-2xl">
+      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-600">{eyebrow}</p>
+      <h2 className="mt-3 text-3xl font-bold tracking-tight text-ink-950 sm:text-4xl">{title}</h2>
+      {text && <p className="mt-4 text-[17px] leading-relaxed text-ink-500">{text}</p>}
+    </div>
+  );
+}
+
+const SAMPLE_QUESTION = "Phân biệt 〜てしまう và 〜ておく";
+const SAMPLE_ANSWER = `「〜てしまう」diễn tả hành động đã hoàn tất, thường kèm cảm giác tiếc nuối:
+宿題を忘れてしまった。→ Tôi lỡ quên bài tập mất rồi.
+
+「〜ておく」diễn tả làm sẵn việc gì để chuẩn bị:
+旅行の前にホテルを予約しておく。→ Đặt khách sạn sẵn trước chuyến đi.`;
+
+function AssistantDemo({ isLoggedIn, onRequireLogin, onExpired }) {
+  const navigate = useNavigate();
+  const [message, setMessage] = useState("");
+  const [question, setQuestion] = useState(SAMPLE_QUESTION);
+  const [reply, setReply] = useState(SAMPLE_ANSWER);
+  const [loading, setLoading] = useState(false);
+
+  const ask = async (e) => {
+    e.preventDefault();
+    const text = message.trim();
+    if (!text) return;
     if (!isLoggedIn) {
-      navigate("/login");
+      onRequireLogin();
       return;
     }
-
+    setLoading(true);
+    setQuestion(text);
+    setMessage("");
     try {
-      setLoading(true);
-      const token = localStorage.getItem("token");
-      const response = await axios.post(
-        "http://localhost:8080/api/ai/preview",
-        { message: message },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      setReply(response.data.reply || response.data);
-    } catch (error) {
-      console.log(error);
-      if (error.response?.status === 401) {
+      const res = await axios.post(`${API_BASE}/ai/preview`, { message: text }, { headers: authHeaders() });
+      setReply(res.data?.reply || String(res.data || ""));
+    } catch (err) {
+      if (err.response?.status === 401) {
         clearAuthStorage();
-        setIsLoggedIn(false);
+        onExpired();
         navigate("/login?expired=1");
       } else {
-        setReply("AI Sensei đang tổng hợp bài giảng, bạn hãy thử lại sau giây lát nhé! 🌸");
+        setReply("Trợ lý đang bận, bạn thử lại sau ít phút nhé.");
       }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogout = () => {
-    clearAuthStorage();
-    setIsLoggedIn(false);
-    setUserEmail("");
-  };
-
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 selection:bg-indigo-100 selection:text-indigo-800 relative font-sans overflow-x-hidden">
-      
-      {/* Background Soft Glow Orbs */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-indigo-100/70 rounded-full blur-[140px] pointer-events-none -z-10" />
-      <div className="absolute top-80 right-10 w-[450px] h-[450px] bg-rose-100/60 rounded-full blur-[130px] pointer-events-none -z-10" />
-
-      {/* ======================================================= */}
-      {/* 1. TOP NAVBAR */}
-      {/* ======================================================= */}
-      <nav className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-6 sm:px-12 py-4.5 transition-all">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
-          
-          {/* Logo */}
-          <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-500 to-rose-500 flex items-center justify-center text-white font-black text-xl shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              日
-            </div>
+    <section id="tro-ly" className="scroll-mt-16 border-t border-ink-200/70">
+      <div className="mx-auto grid max-w-6xl items-center gap-12 px-5 py-20 sm:px-8 lg:grid-cols-[1fr_1.2fr] lg:py-24">
+        <div>
+          <SectionTitle
+            eyebrow="Trợ lý"
+            title="Bí ở đâu, hỏi ngay ở đó"
+            text="Hỏi về ngữ pháp, cách dùng từ, sắc thái lịch sự hay tình huống giao tiếp. Câu trả lời bằng tiếng Việt, có ví dụ đi kèm."
+          />
+          <ul className="mt-8 space-y-3 text-[15px] text-ink-700">
+            {["Giải thích ngắn gọn, dễ hiểu", "Phân biệt các mẫu câu dễ nhầm", "Ví dụ thực tế kèm bản dịch"].map((t) => (
+              <li key={t} className="flex items-center gap-3">
+                <Icon name="check" className="h-4 w-4 text-brand-600" />
+                {t}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <Card className="overflow-hidden rounded-2xl p-0 shadow-pop">
+          <div className="flex items-center gap-3 border-b border-ink-100 px-5 py-3.5">
+            <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">
+              <Icon name="sparkles" className="h-4 w-4" />
+            </span>
             <div>
-              <span className="font-extrabold text-2xl tracking-tight text-slate-900 flex items-center gap-1.5">
-                NihonAI
-                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-[10px] font-bold text-indigo-600 border border-indigo-200/60 uppercase">
-                  Sensei Hub
-                </span>
-              </span>
-              <p className="text-[10px] font-semibold tracking-wider text-slate-400 -mt-1 uppercase">
-                Học tiếng Nhật thông minh với AI
-              </p>
-            </div>
-          </Link>
-
-          {/* Nav Links (Desktop) */}
-          <div className="hidden md:flex items-center gap-8 text-sm font-bold text-slate-600">
-            <Link to="/vocabulary" className="hover:text-indigo-600 transition">📚 Từ vựng</Link>
-            <Link to="/kanji" className="hover:text-indigo-600 transition">🈴 Kanji</Link>
-            <Link to="/grammar" className="hover:text-indigo-600 transition">📖 Ngữ pháp</Link>
-            <Link to="/flashcards" className="hover:text-indigo-600 transition">🃏 Flashcard</Link>
-          </div>
-
-          {/* Auth Actions */}
-          <div className="flex items-center gap-3">
-            {isLoggedIn ? (
-              <div className="flex items-center gap-3">
-                <span className="hidden sm:inline text-xs font-bold text-slate-600">
-                  Chào, {userEmail.split("@")[0]} 👋
-                </span>
-                <Link
-                  to="/home"
-                  className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-bold text-sm shadow-md shadow-indigo-500/20 hover:shadow-lg transition-all"
-                >
-                  🚀 Vào Dashboard
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-sm transition"
-                  title="Đăng xuất"
-                >
-                  🚪
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5">
-                <Link
-                  to="/login"
-                  className="px-4.5 py-2.5 rounded-2xl text-slate-700 hover:text-indigo-600 hover:bg-slate-100/80 font-bold text-sm transition"
-                >
-                  Đăng nhập
-                </Link>
-                <Link
-                  to="/login"
-                  className="px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-500/20 hover:shadow-lg hover:scale-[1.02] transition-all"
-                >
-                  Tạo tài khoản
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
-
-      {/* ======================================================= */}
-      {/* 2. HERO SECTION */}
-      {/* ======================================================= */}
-      <section className="relative px-6 sm:px-12 pt-16 pb-20 md:pt-24 md:pb-28 max-w-7xl mx-auto text-center">
-        
-        {/* Release Pill */}
-        <div className="inline-flex items-center gap-2.5 px-4.5 py-2 rounded-full border border-indigo-200 bg-white/90 shadow-xs mb-8">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span className="text-xs font-bold text-slate-700">
-            Phiên bản 2.0 • Tích hợp phân chia bài học & Giọng phát âm chuẩn Tokyo 🇯🇵
-          </span>
-        </div>
-
-        {/* Hero Title */}
-        <h1 className="text-4xl sm:text-6xl md:text-7xl font-black text-slate-900 tracking-tight leading-[1.15] max-w-5xl mx-auto mb-6">
-          Chinh phục tiếng Nhật <br className="hidden sm:block" />
-          thông minh và tự nhiên cùng{" "}
-          <span className="bg-gradient-to-r from-indigo-600 via-purple-600 to-rose-500 bg-clip-text text-transparent">
-            AI Sensei
-          </span>
-        </h1>
-
-        {/* Hero Subtitle */}
-        <p className="text-base sm:text-xl text-slate-600 max-w-2xl mx-auto leading-relaxed mb-10 font-medium">
-          Hệ thống ghi nhớ dài hạn <strong className="text-slate-800">Spaced Repetition (SRS)</strong> kết hợp trợ lý AI giải thích ngữ cảnh chi tiết, phát âm chuẩn xác từng từ vựng, Kanji và ngữ pháp Minna no Nihongo.
-        </p>
-
-        {/* CTA Buttons */}
-        <div className="flex flex-wrap items-center justify-center gap-4 mb-16">
-          <button
-            onClick={() => navigate(isLoggedIn ? "/home" : "/login")}
-            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-indigo-600 via-indigo-600 to-rose-600 hover:from-indigo-500 hover:to-rose-500 text-white font-extrabold text-base shadow-lg shadow-indigo-500/25 hover:shadow-xl hover:scale-105 transition-all flex items-center gap-3"
-          >
-            <span>🚀 Bắt đầu học miễn phí</span>
-            <span>→</span>
-          </button>
-          
-          <Link
-            to="/vocabulary"
-            className="px-7 py-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 font-extrabold text-base shadow-sm hover:shadow-md transition-all flex items-center gap-2"
-          >
-            <span>📚 Khám phá kho từ vựng</span>
-          </Link>
-        </div>
-
-        {/* Metrics Bar */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto p-4 rounded-3xl bg-white/80 border border-slate-200/80 backdrop-blur-md shadow-sm">
-          <div className="p-4 text-center">
-            <p className="text-3xl font-black text-indigo-600">{homeData.totalVocabulary}+</p>
-            <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-wider">Từ vựng chuẩn N5-N1</p>
-          </div>
-          <div className="p-4 text-center border-l border-slate-100">
-            <p className="text-3xl font-black text-rose-500">{homeData.totalKanji}+</p>
-            <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-wider">Chữ Hán & Thứ tự nét</p>
-          </div>
-          <div className="p-4 text-center border-l border-slate-100">
-            <p className="text-3xl font-black text-purple-600">50+</p>
-            <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-wider">Bài học cấu trúc</p>
-          </div>
-          <div className="p-4 text-center border-l border-slate-100">
-            <p className="text-3xl font-black text-emerald-600">24/7</p>
-            <p className="text-xs font-bold text-slate-500 mt-1 uppercase tracking-wider">Trợ lý AI Sensei</p>
-          </div>
-        </div>
-      </section>
-
-      {/* ======================================================= */}
-      {/* 3. INTERACTIVE AI SENSEI SHOWCASE */}
-      {/* ======================================================= */}
-      <section className="px-6 sm:px-12 py-16 max-w-7xl mx-auto">
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-10 shadow-xl shadow-indigo-500/5 grid lg:grid-cols-12 gap-8 items-center">
-          
-          <div className="lg:col-span-5 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-200/70">
-              <span>🌸</span> AI Sensei Thông Minh
-            </div>
-            
-            <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight leading-tight">
-              Hỏi đáp ngữ pháp & tình huống giao tiếp bất cứ lúc nào
-            </h2>
-            
-            <p className="text-slate-600 text-base leading-relaxed">
-              Không còn cảm giác bối rối khi gặp các cấu trúc khó. Nhập bất kỳ câu hỏi nào về từ vựng, ngữ cảnh sử dụng hay sự khác biệt giữa các từ đồng nghĩa để nhận giải đáp cặn kẽ ngay tức thì.
-            </p>
-
-            <div className="space-y-3 pt-2">
-              <div className="flex items-center gap-3 text-sm font-semibold text-slate-700">
-                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">✓</span>
-                Giải thích nghĩa thuần Việt kèm ví dụ thực tế
-              </div>
-              <div className="flex items-center gap-3 text-sm font-semibold text-slate-700">
-                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">✓</span>
-                Phân biệt sắc thái trang trọng (Keigo) & thân mật
-              </div>
-              <div className="flex items-center gap-3 text-sm font-semibold text-slate-700">
-                <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-xs">✓</span>
-                Sẵn sàng phát âm từng câu thoại giọng Nhật chuẩn
-              </div>
+              <p className="text-sm font-semibold text-ink-900">Trợ lý NihonAI</p>
+              <p className="text-xs text-ink-500">Chuyên về tiếng Nhật</p>
             </div>
           </div>
-
-          <div className="lg:col-span-7">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 sm:p-6 shadow-inner space-y-4">
-              
-              <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-rose-500 text-white font-bold flex items-center justify-center shadow-xs">
-                    🤖
-                  </div>
-                  <div>
-                    <p className="text-xs font-extrabold text-slate-900">NihonAI Sensei</p>
-                    <p className="text-[10px] text-emerald-600 font-semibold flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Trực tuyến 24/7
-                    </p>
-                  </div>
-                </div>
-                <span className="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200/60">
-                  Thử nghiệm tương tác
-                </span>
-              </div>
-
-              {/* Chat bubble response */}
-              <div className="p-4 rounded-2xl bg-white border border-slate-200/80 text-sm leading-relaxed text-slate-800 font-medium whitespace-pre-line shadow-xs">
-                {reply}
-              </div>
-
-              {/* Chat input box */}
-              <div className="flex gap-2 pt-1">
-                <input
-                  type="text"
-                  placeholder="Ví dụ: Phân biệt 〜てしまう và 〜ておく..."
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && askAi()}
-                  className="flex-1 px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 transition"
-                />
-                <button
-                  onClick={askAi}
-                  disabled={loading}
-                  className="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-sm shadow-md shadow-indigo-500/20 hover:scale-105 transition-all flex items-center gap-1.5 flex-shrink-0"
-                >
-                  {loading ? "Đang nghĩ..." : "Hỏi ngay 🚀"}
-                </button>
-              </div>
-
-              {!isLoggedIn && (
-                <p className="text-[11px] text-slate-500 text-center italic">
-                  💡 Bạn cần <Link to="/login" className="text-indigo-600 font-bold underline">đăng nhập</Link> để AI Sensei ghi nhớ tiến trình học tập của riêng bạn.
-                </p>
-              )}
+          <div className="space-y-4 bg-ink-50/60 px-5 py-5">
+            <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-ink-900 px-4 py-2.5 text-sm text-white">{question}</div>
+            <div className="max-w-[92%] whitespace-pre-line rounded-2xl rounded-bl-sm border border-ink-200 bg-white px-4 py-3 text-sm leading-relaxed text-ink-800">
+              {loading ? <span className="text-ink-400">Đang soạn câu trả lời...</span> : reply}
             </div>
           </div>
-
-        </div>
-      </section>
-
-      {/* ======================================================= */}
-      {/* 4. FEATURED WORDS & KANJI SHOWCASE */}
-      {/* ======================================================= */}
-      <section className="px-6 sm:px-12 py-16 max-w-7xl mx-auto">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Kho kiến thức phân chia theo từng bài học
-          </h2>
-          <p className="text-slate-600 text-base mt-3">
-            Học từng bước từ N5 đến N1 với lộ trình rõ ràng, phát âm giọng Nhật chuẩn 🔊 và lưu trữ tức thì vào bộ thẻ ôn tập.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-8">
-          
-          {/* Featured Vocabulary */}
-          <div className="p-7 rounded-3xl border border-slate-200/90 bg-white shadow-sm space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">📚</span>
-                <h3 className="font-extrabold text-lg text-slate-900">Từ vựng tiêu biểu</h3>
-              </div>
-              <Link to="/vocabulary" className="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                Xem toàn bộ →
-              </Link>
-            </div>
-
-            <div className="space-y-3">
-              {homeData.featuredWords.slice(0, 3).map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 hover:border-indigo-300 hover:bg-white hover:shadow-sm transition-all flex items-center justify-between"
-                >
-                  <div>
-                    <div className="flex items-baseline gap-2.5">
-                      <span className="text-xl font-black text-slate-900">{item.word}</span>
-                      <span className="text-xs font-semibold text-slate-500">{item.romaji}</span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[10px] font-bold text-emerald-700 border border-emerald-200/80">
-                        {item.level || "N5"}
-                      </span>
-                    </div>
-                    <p className="text-sm font-bold text-indigo-700 mt-1">{item.meaning}</p>
-                    {item.example && (
-                      <p className="text-xs text-slate-500 mt-0.5 italic">{item.example}</p>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Featured Kanji */}
-          <div className="p-7 rounded-3xl border border-slate-200/90 bg-white shadow-sm space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">🈴</span>
-                <h3 className="font-extrabold text-lg text-slate-900">Chữ Hán Kanji tiêu biểu</h3>
-              </div>
-              <Link to="/kanji" className="text-xs font-bold text-rose-600 hover:text-rose-800">
-                Xem toàn bộ →
-              </Link>
-            </div>
-
-            <div className="space-y-3">
-              {homeData.featuredKanji.slice(0, 3).map((item) => (
-                <div
-                  key={item.id}
-                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70 hover:border-rose-300 hover:bg-white hover:shadow-sm transition-all flex items-center gap-4"
-                >
-                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-rose-500 to-amber-500 text-white font-black text-2xl flex items-center justify-center shadow-xs flex-shrink-0">
-                    {item.kanji}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-extrabold text-slate-900">{item.meaning}</span>
-                      <span className="text-[11px] font-bold text-slate-500">{item.strokes} nét</span>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1">
-                      <strong className="text-rose-600">On:</strong> {item.onyomi} • <strong className="text-indigo-600">Kun:</strong> {item.kunyomi}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* ======================================================= */}
-      {/* 5. FOOTER */}
-      {/* ======================================================= */}
-      <footer className="border-t border-slate-200/80 bg-white py-12 px-6 sm:px-12 mt-12">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-rose-500 text-white font-bold flex items-center justify-center text-sm shadow-xs">
-              日
-            </div>
-            <div>
-              <span className="font-extrabold text-lg text-slate-900">NihonAI</span>
-              <p className="text-xs text-slate-500">Nền tảng học tiếng Nhật thông minh với AI • 安全・便利</p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-6 text-xs font-semibold text-slate-600">
-            <Link to="/vocabulary" className="hover:text-indigo-600">Từ vựng</Link>
-            <Link to="/kanji" className="hover:text-indigo-600">Kanji</Link>
-            <Link to="/grammar" className="hover:text-indigo-600">Ngữ pháp</Link>
-            <Link to="/flashcards" className="hover:text-indigo-600">Flashcards</Link>
-            <Link to="/login" className="hover:text-indigo-600">Đăng nhập</Link>
-          </div>
-
-          <p className="text-xs text-slate-400">
-            © 2026 NihonAI. All rights reserved.
-          </p>
-        </div>
-      </footer>
-
-    </div>
+          <form onSubmit={ask} className="flex gap-2 border-t border-ink-100 p-3">
+            <input
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              maxLength={1000}
+              placeholder={isLoggedIn ? "Nhập câu hỏi về tiếng Nhật..." : "Đăng nhập để đặt câu hỏi"}
+              className="h-10 flex-1 rounded-lg border border-ink-200 bg-white px-3 text-sm outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+            />
+            <Button type="submit" icon="send" disabled={loading}>
+              Gửi
+            </Button>
+          </form>
+        </Card>
+      </div>
+    </section>
   );
 }

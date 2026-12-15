@@ -12,15 +12,19 @@ public interface VocabularyRepository extends JpaRepository<Vocabulary, Long> {
 
     List<Vocabulary> findByWordContaining(String keyword);
 
+    long countByJlptLevel(Level level);
+
+    List<Vocabulary> findTop5ByJlptLevelOrderByIdAsc(Level level);
+
     @Query("SELECT DISTINCT v.topic FROM Vocabulary v WHERE v.topic IS NOT NULL AND v.topic <> ''")
     List<String> findDistinctTopics();
 
     @Query("SELECT v.lessonNumber, v.lessonTitle, COUNT(v), v.jlptLevel " +
            "FROM Vocabulary v " +
-           "WHERE v.lessonNumber IS NOT NULL " +
+           "WHERE v.lessonNumber IS NOT NULL AND (:level IS NULL OR v.jlptLevel = :level) " +
            "GROUP BY v.lessonNumber, v.lessonTitle, v.jlptLevel " +
            "ORDER BY v.lessonNumber ASC")
-    List<Object[]> findLessonsSummary();
+    List<Object[]> findLessonsSummary(@Param("level") Level level);
 
     @Query("SELECT v FROM Vocabulary v WHERE " +
            "(:lesson IS NULL OR v.lessonNumber = :lesson) AND " +

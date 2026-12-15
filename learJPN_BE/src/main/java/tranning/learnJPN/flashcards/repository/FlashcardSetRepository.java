@@ -10,6 +10,7 @@ public interface FlashcardSetRepository
         extends JpaRepository<FlashcardSet, Long> {
 
     List<FlashcardSet> findByUserId(long userId);
+    long countByUserId(Long userId);
     List<FlashcardSet> findByUserIdOrderByCreatedAtDesc(long userId);
     List<FlashcardSet> findByIsPublic(boolean isPublic);
     List<FlashcardSet> findByIsPublicOrderByCreatedAtDesc(boolean isPublic);

@@ -2,6 +2,10 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { isTokenValid, handleSessionExpired } from "../../auth/utils/authSession";
+import Icon from "../../../shared/ui/Icon";
+import { Card, Button, Segmented, ProgressBar, SpeakButton, LoadingState, EmptyState } from "../../../shared/ui/ui";
+import { Modal } from "../../../shared/ui/overlay";
+import { cx } from "../../../shared/ui/utils";
 
 export default function StudySessionPage() {
   const { id } = useParams();
@@ -18,6 +22,10 @@ export default function StudySessionPage() {
   const [isCompleted, setIsCompleted] = useState(false);
   const [summary, setSummary] = useState(null);
 
+  // Theo dõi tiến độ thời gian thực (Đã nhớ & Chưa nhớ)
+  const [rememberedCardIds, setRememberedCardIds] = useState(new Set());
+  const [forgottenCardIds, setForgottenCardIds] = useState(new Set());
+
   // Chế độ học: "FLIP" hoặc "TYPE"
   const [studyMode, setStudyMode] = useState("FLIP");
   const [typedAnswer, setTypedAnswer] = useState("");
@@ -26,6 +34,11 @@ export default function StudySessionPage() {
   // Timer
   const [timerSeconds, setTimerSeconds] = useState(0);
   const timerRef = useRef(null);
+  const ratingRef = useRef(false);
+  // Mở khoá chấm thẻ khi đã sang thẻ mới (tránh bấm phím nhanh làm nhảy quá số thẻ)
+  useEffect(() => {
+    ratingRef.current = false;
+  }, [currentIndex, cards]);
 
   // Resume dialog
   const [showResumeModal, setShowResumeModal] = useState(false);
@@ -36,16 +49,6 @@ export default function StudySessionPage() {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, []);
 
-  // Web Speech API phát âm
-  const speakJapanese = (text, e) => {
-    if (e) e.stopPropagation();
-    if (!("speechSynthesis" in window) || !text) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "ja-JP";
-    utterance.rate = 0.85;
-    window.speechSynthesis.speak(utterance);
-  };
 
   const formatTimer = (totalSeconds) => {
     const minutes = Math.floor(totalSeconds / 60);
@@ -76,6 +79,8 @@ export default function StudySessionPage() {
       setTypedAnswer("");
       setTypeFeedback(null);
       setShowResumeModal(false);
+      setRememberedCardIds(new Set());
+      setForgottenCardIds(new Set());
 
       setTimerSeconds(0);
       if (timerRef.current) clearInterval(timerRef.current);
@@ -171,29 +176,64 @@ export default function StudySessionPage() {
     }
   }, [currentIndex, cards.length, finishSession]);
 
-  // Đánh giá thẻ
-  const handleRateCard = async (rating) => {
-    if (!cards[currentIndex] || !session) return;
-    const currentCard = cards[currentIndex];
-    const isCorrect = rating === "GOOD" || rating === "EASY";
+  // Đánh giá thẻ: ĐÃ NHỚ (Right) hoặc CHƯA NHỚ (Left)
+  const handleRateCard = useCallback(
+    async (rating, isCorrect) => {
+      if (!cards[currentIndex] || !session || ratingRef.current) return;
+      ratingRef.current = true;
+      const currentCard = cards[currentIndex];
 
-    try {
-      await axios.post(
-        `http://localhost:8080/api/flashcard-sets/study/review`,
-        {
-          sessionId: session.sessionId,
-          cardId: currentCard.id,
-          rating: rating,
-          isCorrect: isCorrect,
-          currentCardIndex: currentIndex + 1,
-        },
-        { headers: getAuthHeader() }
-      );
-    } catch (err) {
-      console.error("Lỗi lưu đánh giá thẻ:", err);
-    }
+      // Cập nhật trạng thái tiến độ thời gian thực
+      if (isCorrect) {
+        setRememberedCardIds((prev) => new Set(prev).add(currentCard.id));
+        setForgottenCardIds((prev) => {
+          const next = new Set(prev);
+          next.delete(currentCard.id);
+          return next;
+        });
+      } else {
+        setForgottenCardIds((prev) => new Set(prev).add(currentCard.id));
+        setRememberedCardIds((prev) => {
+          const next = new Set(prev);
+          next.delete(currentCard.id);
+          return next;
+        });
+      }
 
-    goToNextCard();
+      try {
+        await axios.post(
+          `http://localhost:8080/api/flashcard-sets/study/review`,
+          {
+            sessionId: session.sessionId,
+            cardId: currentCard.id,
+            rating: rating,
+            isCorrect: isCorrect,
+            currentCardIndex: currentIndex + 1,
+          },
+          { headers: getAuthHeader() }
+        );
+      } catch (err) {
+        console.error("Lỗi lưu đánh giá thẻ:", err);
+      }
+
+      goToNextCard();
+    },
+    [cards, currentIndex, session, getAuthHeader, goToNextCard]
+  );
+
+  // Chỉ ôn lại các thẻ Chưa nhớ
+  const studyForgottenCardsOnly = () => {
+    const forgottenList = (setDetail?.cards || cards).filter((c) => forgottenCardIds.has(c.id));
+    if (forgottenList.length === 0) return;
+    setCards(forgottenList);
+    setCurrentIndex(0);
+    setIsFlipped(false);
+    setIsCompleted(false);
+    setRememberedCardIds(new Set());
+    setForgottenCardIds(new Set());
+    setTimerSeconds(0);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => setTimerSeconds((s) => s + 1), 1000);
   };
 
   // Type Mode Check
@@ -210,27 +250,48 @@ export default function StudySessionPage() {
       expected: currentCard.frontText,
     });
 
+    if (isCorrect) {
+      setRememberedCardIds((prev) => new Set(prev).add(currentCard.id));
+      setForgottenCardIds((prev) => {
+        const next = new Set(prev);
+        next.delete(currentCard.id);
+        return next;
+      });
+    } else {
+      setForgottenCardIds((prev) => new Set(prev).add(currentCard.id));
+      setRememberedCardIds((prev) => {
+        const next = new Set(prev);
+        next.delete(currentCard.id);
+        return next;
+      });
+    }
+
     if (session) {
-      axios.post(
-        `http://localhost:8080/api/flashcard-sets/study/review`,
-        {
-          sessionId: session.sessionId,
-          cardId: currentCard.id,
-          rating: isCorrect ? "GOOD" : "AGAIN",
-          isCorrect: isCorrect,
-          currentCardIndex: currentIndex + 1,
-        },
-        { headers: getAuthHeader() }
-      ).catch(console.error);
+      axios
+        .post(
+          `http://localhost:8080/api/flashcard-sets/study/review`,
+          {
+            sessionId: session.sessionId,
+            cardId: currentCard.id,
+            rating: isCorrect ? "GOOD" : "AGAIN",
+            isCorrect: isCorrect,
+            currentCardIndex: currentIndex + 1,
+          },
+          { headers: getAuthHeader() }
+        )
+        .catch(console.error);
     }
   };
 
-  // Keyboard Shortcuts (Space để lật, 1-4 đánh giá)
+  // Keyboard Shortcuts:
+  // - ArrowLeft hoặc phím 'A': Chưa nhớ
+  // - ArrowRight hoặc phím 'D': Đã nhớ
+  // - Space hoặc ArrowUp / ArrowDown: Lật thẻ
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (isCompleted || loading || showResumeModal) return;
 
-      // Nếu đang gõ text trong ô input thì bỏ qua phím số
+      // Nếu đang gõ text trong ô input thì xử lý Enter
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") {
         if (e.key === "Enter" && studyMode === "TYPE" && !typeFeedback) {
           handleCheckTypedAnswer();
@@ -238,331 +299,244 @@ export default function StudySessionPage() {
         return;
       }
 
-      if (e.code === "Space") {
+      if (e.code === "Space" || e.key === "ArrowUp" || e.key === "ArrowDown") {
         e.preventDefault();
         setIsFlipped((prev) => !prev);
-      } else if (isFlipped && studyMode === "FLIP") {
-        if (e.key === "1") handleRateCard("AGAIN");
-        else if (e.key === "2") handleRateCard("HARD");
-        else if (e.key === "3") handleRateCard("GOOD");
-        else if (e.key === "4") handleRateCard("EASY");
+      } else if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") {
+        e.preventDefault();
+        handleRateCard("AGAIN", false); // Chưa nhớ
+      } else if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") {
+        e.preventDefault();
+        handleRateCard("GOOD", true); // Đã nhớ
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  });
+  }, [isCompleted, loading, showResumeModal, studyMode, typeFeedback, handleRateCard]);
 
   const currentCard = cards[currentIndex];
-  const progressPercent = cards.length > 0 ? Math.round(((currentIndex) / cards.length) * 100) : 0;
+  const progressPercent = cards.length > 0 ? Math.round((currentIndex / cards.length) * 100) : 0;
+
+  const total = cards.length;
+  const answeredCount = rememberedCardIds.size + forgottenCardIds.size;
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col font-sans select-none">
-      
-      {/* ========================================================= */}
-      {/* 1. TOP STUDY NAVBAR */}
-      {/* ========================================================= */}
-      <header className="h-16 px-4 sm:px-8 bg-white border-b border-slate-200/80 flex items-center justify-between z-20">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate("/flashcards")}
-            className="p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-bold text-xs flex items-center gap-1.5 transition"
-          >
-            <span>←</span> Thoát phiên học
-          </button>
-          <div className="h-4 w-px bg-slate-200 hidden sm:block"></div>
-          <h1 className="text-sm font-extrabold text-slate-800 truncate max-w-[200px] sm:max-w-xs">
-            {setDetail?.title || "Bộ thẻ ôn tập"}
-          </h1>
-        </div>
-
-        {/* Study Mode Selector & Timer */}
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
-            <button
-              onClick={() => setStudyMode("FLIP")}
-              className={`px-3 py-1 rounded-lg transition ${
-                studyMode === "FLIP" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600"
-              }`}
-            >
-              🔄 Lật thẻ
-            </button>
-            <button
-              onClick={() => setStudyMode("TYPE")}
-              className={`px-3 py-1 rounded-lg transition ${
-                studyMode === "TYPE" ? "bg-white text-indigo-700 shadow-2xs" : "text-slate-600"
-              }`}
-            >
-              ⌨️ Gõ từ
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-mono font-bold border border-indigo-200/60">
-            <span>⏱️</span>
-            <span>{formatTimer(timerSeconds)}</span>
-          </div>
-        </div>
-      </header>
-
-      {/* Progress Bar */}
-      <div className="w-full bg-slate-200 h-1.5">
-        <div
-          className="bg-gradient-to-r from-indigo-600 to-rose-500 h-1.5 transition-all duration-300"
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
-
-      {/* ========================================================= */}
-      {/* 2. MAIN STUDY STAGE */}
-      {/* ========================================================= */}
-      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 max-w-4xl mx-auto w-full">
-        
-        {loading ? (
-          <div className="text-center py-20">
-            <div className="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Đang khởi tạo phòng học...</p>
-          </div>
-        ) : error ? (
-          <div className="p-8 rounded-3xl bg-white border border-slate-200 text-center max-w-md shadow-xl space-y-4">
-            <span className="text-4xl">⚠️</span>
-            <p className="text-sm font-bold text-slate-800">{error}</p>
+    <div className="flex min-h-screen select-none flex-col bg-paper text-ink-900">
+      <header className="sticky top-0 z-20 border-b border-ink-200/80 bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               onClick={() => navigate("/flashcards")}
-              className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-ink-500 hover:bg-ink-100 hover:text-ink-900"
+              aria-label="Thoát"
+              title="Thoát"
             >
-              Về thư viện thẻ
+              <Icon name="x" className="h-5 w-5" />
             </button>
+            <h1 className="truncate text-sm font-semibold text-ink-900">{setDetail?.title || "Bộ thẻ"}</h1>
           </div>
-        ) : isCompleted ? (
-          /* ========================================================= */
-          /* 3. SESSION SUMMARY SCREEN */
-          /* ========================================================= */
-          <div className="w-full max-w-md p-8 rounded-3xl bg-white border border-slate-200/90 shadow-2xl text-center space-y-6 animate-in zoom-in-95 duration-200">
-            <div className="w-20 h-20 mx-auto rounded-full bg-gradient-to-tr from-emerald-400 to-teal-500 text-white flex items-center justify-center text-4xl shadow-lg shadow-emerald-500/20">
-              🎉
-            </div>
-
-            <div className="space-y-1">
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">Hoàn thành phiên học!</h2>
-              <p className="text-xs text-slate-500 font-medium">Bạn đã hoàn thành toàn bộ thẻ trong bộ ôn tập.</p>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 p-4 rounded-2xl bg-slate-50 border border-slate-100">
-              <div className="text-center p-1">
-                <p className="text-xl font-black text-indigo-600">{cards.length}</p>
-                <p className="text-[10px] font-bold text-slate-500 uppercase">Tổng thẻ</p>
-              </div>
-              <div className="text-center p-1 border-x border-slate-200">
-                <p className="text-xl font-black text-rose-500">{summary?.accuracyRate || 100}%</p>
-                <p className="text-[10px] font-bold text-slate-500 uppercase">Ghi nhớ</p>
-              </div>
-              <div className="text-center p-1">
-                <p className="text-xl font-black text-emerald-600">{formatTimer(timerSeconds)}</p>
-                <p className="text-[10px] font-bold text-slate-500 uppercase">Thời gian</p>
-              </div>
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => startNewSession(false, 0)}
-                className="flex-1 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs transition"
-              >
-                🔄 Học lại lần nữa
-              </button>
-              <button
-                onClick={() => navigate("/flashcards")}
-                className="flex-1 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20 transition"
-              >
-                Về thư viện thẻ
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* ========================================================= */
-          /* 4. ACTIVE FLASHCARD INTERACTION */
-          /* ========================================================= */
-          <div className="w-full max-w-2xl space-y-6">
-            
-            {/* Card Counter & Speak */}
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-2">
-              <span>Thẻ {currentIndex + 1} trên {cards.length}</span>
-              <button
-                onClick={(e) => speakJapanese(currentCard?.frontText, e)}
-                className="text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition"
-              >
-                <span>🔊</span> Nghe phát âm
-              </button>
-            </div>
-
-            {/* 3D Flip Card Container */}
-            <div
-              onClick={() => studyMode === "FLIP" && setIsFlipped(!isFlipped)}
-              className="perspective-1000 h-80 sm:h-96 w-full cursor-pointer select-none"
-            >
-              <div
-                className={`relative w-full h-full transition-transform duration-500 transform-style-3d rounded-3xl ${
-                  isFlipped ? "rotate-y-180" : ""
-                }`}
-              >
-                {/* FRONT FACE (Tiếng Nhật) */}
-                <div className="absolute inset-0 backface-hidden rounded-3xl p-8 bg-white border border-slate-200 shadow-xl shadow-indigo-500/5 flex flex-col justify-between items-center text-center">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
-                    Mặt trước (Tiếng Nhật)
-                  </span>
-
-                  <div className="space-y-3">
-                    <p className="text-4xl sm:text-6xl font-black text-slate-900 font-japanese tracking-wide">
-                      {currentCard?.frontText}
-                    </p>
-                    <p className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200/60 inline-block">
-                      {currentCard?.cardType || "Từ vựng"}
-                    </p>
-                  </div>
-
-                  <p className="text-xs text-slate-400 font-medium">
-                    {studyMode === "FLIP" ? "Bấm vào thẻ hoặc nhấn [Phím Cách] để xem đáp án" : "Nhập câu trả lời ở khung bên dưới"}
-                  </p>
-                </div>
-
-                {/* BACK FACE (Tiếng Việt) */}
-                <div className="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl p-8 bg-gradient-to-br from-indigo-900 to-slate-900 text-white flex flex-col justify-between items-center text-center shadow-2xl">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-indigo-300">
-                    Mặt sau (Ý nghĩa)
-                  </span>
-
-                  <div className="space-y-3 max-w-lg">
-                    <p className="text-2xl sm:text-3xl font-black">
-                      {currentCard?.backText}
-                    </p>
-                    {currentCard?.exampleText && (
-                      <p className="text-xs sm:text-sm text-indigo-200 bg-white/10 p-3 rounded-2xl italic leading-relaxed">
-                        "{currentCard?.exampleText}"
-                      </p>
-                    )}
-                  </div>
-
-                  <p className="text-xs text-indigo-300 font-medium">
-                    Chọn mức độ ghi nhớ bên dưới để tiếp tục
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Interaction Buttons: FLIP MODE */}
-            {studyMode === "FLIP" && isFlipped && (
-              <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-150">
-                <p className="text-center text-xs font-bold text-slate-400">
-                  Đánh giá mức độ ghi nhớ (Phím 1, 2, 3, 4):
-                </p>
-                <div className="grid grid-cols-4 gap-3">
-                  <button
-                    onClick={() => handleRateCard("AGAIN")}
-                    className="p-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-black text-xs sm:text-sm flex flex-col items-center gap-1 transition shadow-2xs hover:scale-105"
-                  >
-                    <span>🟥 Quên</span>
-                    <span className="text-[10px] text-rose-500 font-mono">[1]</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleRateCard("HARD")}
-                    className="p-3.5 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 font-black text-xs sm:text-sm flex flex-col items-center gap-1 transition shadow-2xs hover:scale-105"
-                  >
-                    <span>🟧 Khó</span>
-                    <span className="text-[10px] text-amber-500 font-mono">[2]</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleRateCard("GOOD")}
-                    className="p-3.5 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-black text-xs sm:text-sm flex flex-col items-center gap-1 transition shadow-2xs hover:scale-105"
-                  >
-                    <span>🟩 Nhớ</span>
-                    <span className="text-[10px] text-emerald-500 font-mono">[3]</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleRateCard("EASY")}
-                    className="p-3.5 rounded-2xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-black text-xs sm:text-sm flex flex-col items-center gap-1 transition shadow-2xs hover:scale-105"
-                  >
-                    <span>🟦 Dễ</span>
-                    <span className="text-[10px] text-indigo-500 font-mono">[4]</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Interaction Buttons: TYPE MODE */}
-            {studyMode === "TYPE" && (
-              <div className="space-y-3">
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Gõ từ tiếng Nhật tương ứng và bấm Enter..."
-                    value={typedAnswer}
-                    onChange={(e) => setTypedAnswer(e.target.value)}
-                    className="flex-1 px-5 py-3.5 rounded-2xl border border-slate-300 bg-white text-base font-japanese font-black outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                  />
-                  <button
-                    onClick={handleCheckTypedAnswer}
-                    className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-md shadow-indigo-500/20"
-                  >
-                    Kiểm tra
-                  </button>
-                </div>
-
-                {typeFeedback && (
-                  <div
-                    className={`p-4 rounded-2xl border text-xs font-bold flex items-center justify-between ${
-                      typeFeedback.correct
-                        ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                        : "bg-rose-50 border-rose-200 text-rose-800"
-                    }`}
-                  >
-                    <span>{typeFeedback.correct ? "✅ Chính xác tuyệt đối!" : `❌ Chưa đúng. Đáp án: ${typeFeedback.expected}`}</span>
-                    <button
-                      onClick={goToNextCard}
-                      className="px-3 py-1.5 rounded-xl bg-white border text-xs font-bold shadow-2xs"
-                    >
-                      Tiếp tục →
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-          </div>
-        )}
-
-      </main>
-
-      {/* ========================================================= */}
-      {/* RESUME SESSION MODAL */}
-      {/* ========================================================= */}
-      {showResumeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
-          <div className="w-full max-w-sm rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl text-center space-y-4">
-            <span className="text-4xl">⏯️</span>
-            <h3 className="text-base font-black text-slate-900">Tiếp tục phiên học dở dang?</h3>
-            <p className="text-xs text-slate-600">
-              Bạn có một phiên học trước đó đang dừng ở thẻ số <strong className="text-slate-900 font-bold">{pendingResumeIndex + 1}</strong>. Bạn muốn tiếp tục hay học lại từ đầu?
-            </p>
-            <div className="flex gap-3 pt-2">
-              <button
-                onClick={() => startNewSession(false, 0)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50"
-              >
-                Học từ đầu
-              </button>
-              <button
-                onClick={() => startNewSession(true, pendingResumeIndex)}
-                className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-md shadow-indigo-500/20"
-              >
-                Tiếp tục học
-              </button>
-            </div>
+          <div className="flex items-center gap-2">
+            <Segmented
+              className="hidden sm:inline-flex"
+              options={[
+                { id: "FLIP", label: "Lật thẻ" },
+                { id: "TYPE", label: "Gõ đáp án" },
+              ]}
+              value={studyMode}
+              onChange={setStudyMode}
+            />
+            <span className="hidden items-center gap-1.5 rounded-lg bg-ink-100 px-2.5 py-1.5 font-mono text-xs font-semibold text-ink-600 sm:flex">
+              <Icon name="clock" className="h-3.5 w-3.5" />
+              {formatTimer(timerSeconds)}
+            </span>
+            <Button size="sm" variant="secondary" to={`/flashcards/${id}/quiz`}>
+              Kiểm tra
+            </Button>
           </div>
         </div>
-      )}
+        {total > 0 && !isCompleted && <ProgressBar value={progressPercent} className="h-1 rounded-none" />}
+      </header>
 
+      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-8 sm:px-6">
+        {loading ? (
+          <LoadingState label="Đang chuẩn bị thẻ..." />
+        ) : error ? (
+          <EmptyState
+            icon="cards"
+            title="Chưa thể bắt đầu"
+            description={typeof error === "string" ? error : "Không tải được bộ thẻ."}
+            action={
+              <Button variant="secondary" icon="arrowLeft" to="/flashcards">
+                Về bộ thẻ
+              </Button>
+            }
+          />
+        ) : isCompleted ? (
+          <Card className="mx-auto w-full max-w-lg p-8 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+              <Icon name="checkCircle" className="h-6 w-6" />
+            </span>
+            <h2 className="mt-4 text-2xl font-bold text-ink-950">Hoàn thành lượt học</h2>
+            <p className="mt-1 text-sm text-ink-500">Tiến độ đã được lưu. Những thẻ chưa nhớ sẽ được nhắc lại sớm hơn.</p>
+            <div className="mt-7 grid grid-cols-3 divide-x divide-ink-100">
+              {[
+                ["Đã nhớ", rememberedCardIds.size, "text-emerald-700"],
+                ["Chưa nhớ", forgottenCardIds.size, "text-brand-700"],
+                ["Thời gian", formatTimer(timerSeconds), "text-ink-900"],
+              ].map(([label, value, color]) => (
+                <div key={label}>
+                  <p className={`text-2xl font-bold ${color}`}>{value}</p>
+                  <p className="text-xs text-ink-500">{label}</p>
+                </div>
+              ))}
+            </div>
+            {summary?.accuracyRate != null && <p className="mt-4 text-xs text-ink-500">Độ chính xác cả lượt: {Math.round(summary.accuracyRate)}%</p>}
+            <div className="mt-8 flex flex-col gap-2">
+              {forgottenCardIds.size > 0 && (
+                <Button icon="rotate" onClick={studyForgottenCardsOnly}>
+                  Học lại {forgottenCardIds.size} thẻ chưa nhớ
+                </Button>
+              )}
+              <div className="grid grid-cols-2 gap-2">
+                <Button variant="secondary" icon="refresh" onClick={() => startNewSession(false, 0)}>
+                  Học lại từ đầu
+                </Button>
+                <Button variant="secondary" to={`/flashcards/${id}/quiz`}>
+                  Làm bài kiểm tra
+                </Button>
+              </div>
+              <Button variant="ghost" to="/flashcards">
+                Về bộ thẻ
+              </Button>
+            </div>
+          </Card>
+        ) : currentCard ? (
+          <div className="flex flex-1 flex-col">
+            <div className="mb-4 flex items-center justify-between text-sm">
+              <span className="font-medium text-ink-500">
+                Thẻ {currentIndex + 1} / {total}
+              </span>
+              {answeredCount > 0 && (
+                <span className="flex items-center gap-3 text-xs font-semibold">
+                  <span className="text-emerald-700">{rememberedCardIds.size} đã nhớ</span>
+                  <span className="text-brand-700">{forgottenCardIds.size} chưa nhớ</span>
+                </span>
+              )}
+            </div>
+
+            {studyMode === "FLIP" ? (
+              <>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => setIsFlipped((f) => !f)}
+                  className="perspective-1000 block h-[340px] w-full cursor-pointer outline-none sm:h-[380px]"
+                  aria-label="Lật thẻ"
+                >
+                  <div className={cx("transform-style-3d relative h-full w-full transition-transform duration-500", isFlipped && "rotate-y-180")}>
+                    <div className="backface-hidden absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-ink-200 bg-white p-8 shadow-pop">
+                      <SpeakButton text={currentCard.frontText} className="absolute right-4 top-4" />
+                      <p className="text-center font-jp text-5xl font-bold leading-tight text-ink-950 sm:text-6xl">{currentCard.frontText}</p>
+                      <p className="absolute bottom-5 text-xs text-ink-400">Bấm hoặc nhấn Space để lật</p>
+                    </div>
+                    <div className="backface-hidden rotate-y-180 absolute inset-0 flex flex-col items-center justify-center rounded-2xl bg-ink-950 p-8 text-white shadow-pop">
+                      <p className="text-center text-3xl font-semibold leading-snug">{currentCard.backText}</p>
+                      {currentCard.exampleText && <p className="mt-6 max-w-md text-center font-jp text-base leading-relaxed text-ink-300">{currentCard.exampleText}</p>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-6 grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => handleRateCard("AGAIN", false)}
+                    className="flex h-14 items-center justify-center gap-2 rounded-xl border border-brand-200 bg-white text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"
+                  >
+                    <Icon name="rotate" className="h-4 w-4" />
+                    Chưa nhớ
+                    <kbd className="ml-1 hidden rounded border border-brand-200 px-1.5 text-[11px] font-medium sm:inline">←</kbd>
+                  </button>
+                  <button
+                    onClick={() => handleRateCard("GOOD", true)}
+                    className="flex h-14 items-center justify-center gap-2 rounded-xl bg-emerald-600 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                  >
+                    <Icon name="check" className="h-4 w-4" />
+                    Đã nhớ
+                    <kbd className="ml-1 hidden rounded border border-white/30 px-1.5 text-[11px] font-medium sm:inline">→</kbd>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <Card className="p-6 sm:p-8">
+                <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-400">Nghĩa</p>
+                <p className="mt-2 text-3xl font-semibold text-ink-950">{currentCard.backText}</p>
+                {currentCard.exampleText && <p className="mt-3 font-jp text-sm text-ink-500">{currentCard.exampleText}</p>}
+                <div className="mt-6 flex gap-2">
+                  <input
+                    autoFocus
+                    value={typedAnswer}
+                    onChange={(e) => setTypedAnswer(e.target.value)}
+                    disabled={!!typeFeedback}
+                    placeholder="Gõ mặt trước bằng tiếng Nhật"
+                    className="h-12 flex-1 rounded-lg border border-ink-200 bg-white px-4 font-jp text-lg outline-none focus:border-brand-400 focus:ring-4 focus:ring-brand-100"
+                  />
+                  {!typeFeedback && (
+                    <Button size="lg" variant="dark" onClick={handleCheckTypedAnswer} disabled={!typedAnswer.trim()}>
+                      Kiểm tra
+                    </Button>
+                  )}
+                </div>
+                {typeFeedback && (
+                  <div
+                    className={cx(
+                      "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm",
+                      typeFeedback.correct ? "bg-emerald-50 text-emerald-800" : "bg-brand-50 text-brand-800"
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon name={typeFeedback.correct ? "checkCircle" : "xCircle"} className="h-4 w-4" />
+                      {typeFeedback.correct ? (
+                        "Chính xác"
+                      ) : (
+                        <>
+                          Đáp án: <b className="font-jp">{typeFeedback.expected}</b>
+                        </>
+                      )}
+                    </span>
+                    <Button size="sm" variant="dark" iconRight="arrowRight" onClick={goToNextCard}>
+                      Tiếp tục
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            )}
+
+            <p className="mt-auto hidden pt-8 text-center text-xs text-ink-400 sm:block">
+              Phím tắt: <kbd className="rounded border border-ink-200 px-1">Space</kbd> lật thẻ ·{" "}
+              <kbd className="rounded border border-ink-200 px-1">←</kbd> chưa nhớ · <kbd className="rounded border border-ink-200 px-1">→</kbd> đã nhớ
+            </p>
+          </div>
+        ) : null}
+      </main>
+
+      <Modal
+        open={showResumeModal}
+        onClose={() => navigate("/flashcards")}
+        size="sm"
+        title="Tiếp tục lượt học trước?"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" onClick={() => startNewSession(false, 0)}>
+              Học từ đầu
+            </Button>
+            <Button onClick={() => startNewSession(true, pendingResumeIndex)}>Tiếp tục</Button>
+          </div>
+        }
+      >
+        <p className="p-5 text-sm text-ink-700">
+          Lần trước bạn đã học đến thẻ thứ <b>{pendingResumeIndex}</b>. Bạn muốn học tiếp hay bắt đầu lại?
+        </p>
+      </Modal>
     </div>
   );
 }

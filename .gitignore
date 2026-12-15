@@ -1,0 +1,90 @@
+# =====================================================================
+# .gitignore chung cho ca repo (learJPN_BE + learnJPD_FE)
+# =====================================================================
+
+# ==============================
+# Secret & cau hinh rieng tung may  (QUAN TRONG)
+# ==============================
+# Chua mat khau DB, JWT secret, Gemini API key.
+# Nguoi khac clone ve thi copy tu application.properties.example
+**/src/main/resources/application.properties
+**/src/main/resources/application-*.properties
+!**/src/main/resources/*.example
+
+.env
+.env.*
+!.env.example
+*.local
+**/credentials.json
+**/*service-account*.json
+*.pem
+*.key
+
+# ==============================
+# Java / Maven / Spring Boot
+# ==============================
+**/target/
+*.class
+*.jar
+*.war
+*.ear
+!**/.mvn/wrapper/maven-wrapper.jar
+hs_err_pid*
+replay_pid*
+HELP.md
+
+# ==============================
+# Node.js / React / Vite
+# ==============================
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/build/
+**/.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ==============================
+# IDE & Editor
+# ==============================
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.project
+.classpath
+.settings/
+.factorypath
+.apt_generated/
+.sts4-cache/
+*.suo
+*.sw?
+
+# ==============================
+# Du lieu / file tam
+# ==============================
+# File dump database (co the chua du lieu nguoi dung)
+*.sql.gz
+dump*.sql
+*.log
+logs/
+*.tmp
+*.temp
+*.bak
+*~
+
+# ==============================
+# He dieu hanh
+# ==============================
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ==============================
+# Test & coverage
+# ==============================
+coverage/
+.nyc_output/

@@ -35,8 +35,8 @@ public class VocabularyController {
     }
 
     @GetMapping("/lessons")
-    public List<LessonInfoResponse> getLessons() {
-        return vocabularyService.getLessons();
+    public List<LessonInfoResponse> getLessons(@RequestParam(required = false) Level level) {
+        return vocabularyService.getLessons(level);
     }
 
     @GetMapping("/{id}")
@@ -55,7 +55,7 @@ public class VocabularyController {
             @RequestBody AddToFlashcardSetRequest request,
             Authentication authentication
     ) {
-        String email = authentication != null ? authentication.getName() : "user";
+        String email = authentication.getName();
         vocabularyService.addToFlashcardSet(id, request.getSetId(), email);
         return ResponseEntity.ok(Map.of("message", "Đã thêm từ vựng vào bộ thẻ Flashcard thành công!"));
     }
@@ -64,10 +64,5 @@ public class VocabularyController {
     @GetMapping("/search")
     public List<Vocabulary> searchLegacy(@RequestParam String keyword) {
         return vocabularyRepository.findByWordContaining(keyword);
-    }
-
-    @PostMapping
-    public Vocabulary createLegacy(@RequestBody Vocabulary vocabulary) {
-        return vocabularyRepository.save(vocabulary);
     }
 }

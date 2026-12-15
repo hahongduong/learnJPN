@@ -12,7 +12,7 @@ public interface KanjiService {
 
     KanjiResponse getKanjiDetail(Long id);
 
-    List<LessonInfoResponse> getLessons();
+    List<LessonInfoResponse> getLessons(Level level);
 
     void addToFlashcardSet(Long kanjiId, Long setId, String email);
 }

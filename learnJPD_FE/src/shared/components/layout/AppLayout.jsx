@@ -1,357 +1,217 @@
 import { useState, useEffect } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { 
-  isTokenValid, 
-  handleSessionExpired, 
-  logoutUser, 
-  recordUserActivity 
-} from "../../../features/auth/utils/authSession";
+import axios from "axios";
+import { isTokenValid, handleSessionExpired, logoutUser, recordUserActivity } from "../../../features/auth/utils/authSession";
+import AiSenseiChatBubble from "../ai/AiSenseiChatBubble";
+import Icon from "../../ui/Icon";
+import { Logo } from "../../ui/ui";
+import { API_BASE, authHeaders, cx } from "../../ui/utils";
+
+const NAV_GROUPS = [
+  {
+    items: [
+      { id: "dashboard", path: "/home", label: "Tổng quan", icon: "home" },
+      { id: "review", path: "/review", label: "Ôn tập hôm nay", icon: "review", countKey: "review" },
+    ],
+  },
+  {
+    title: "Học",
+    items: [
+      { id: "kana", path: "/kana", label: "Bảng chữ cái", icon: "kana" },
+      { id: "vocabulary", path: "/vocabulary", label: "Từ vựng", icon: "book" },
+      { id: "kanji", path: "/kanji", label: "Kanji", icon: "kanji" },
+      { id: "han-viet", path: "/han-viet", label: "Hán Việt", icon: "bridge" },
+      { id: "grammar", path: "/grammar", label: "Ngữ pháp", icon: "grammar" },
+      { id: "reading", path: "/reading", label: "Đọc hiểu", icon: "reading" },
+    ],
+  },
+  {
+    title: "Bộ thẻ",
+    items: [
+      { id: "flashcards", path: "/flashcards", label: "Bộ thẻ của tôi", icon: "cards" },
+      { id: "create-set", path: "/create-set", label: "Tạo bộ thẻ", icon: "plus" },
+    ],
+  },
+];
+
+const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items);
 
 export default function AppLayout({ children, activePage = "" }) {
   const location = useLocation();
-
-  // Sidebar co giãn trên desktop & mobile drawer
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  // User info từ storage
-  const [userEmail] = useState(() => localStorage.getItem("userEmail") || "Học viên");
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [userEmail] = useState(() => localStorage.getItem("userEmail") || "");
+  const [reviewCount, setReviewCount] = useState(0);
 
   useEffect(() => {
-    // Kiểm tra phiên đăng nhập hợp lệ (chưa bị idle quá 1 tiếng)
     if (!isTokenValid()) {
       handleSessionExpired();
       return;
     }
-    // Ghi nhận tương tác khi người dùng vào trang
     recordUserActivity();
   }, []);
 
-  // Menu items chuẩn hóa thống nhất
-  const navItems = [
-    { id: "dashboard", path: "/home", label: "Tổng quan", icon: "📊", badge: null },
-    { id: "vocabulary", path: "/vocabulary", label: "Kho từ vựng", icon: "📚", badge: "Bài học" },
-    { id: "kanji", path: "/kanji", label: "Chữ Hán Kanji", icon: "🈴", badge: "214 bộ" },
-    { id: "grammar", path: "/grammar", label: "Ngữ pháp", icon: "📖", badge: "N5-N1" },
-    { id: "flashcards", path: "/flashcards", label: "Bộ thẻ Flashcard", icon: "🃏", badge: null },
-    { id: "create-set", path: "/create-set", label: "Tạo bộ thẻ mới", icon: "➕", badge: null },
-  ];
+  // Số thẻ cần ôn hôm nay — cập nhật mỗi lần đổi trang
+  useEffect(() => {
+    if (!localStorage.getItem("token")) return;
+    axios
+      .get(`${API_BASE}/srs/summary`, { headers: authHeaders() })
+      .then((res) => setReviewCount((res.data?.dueCount || 0) + (res.data?.newCount || 0)))
+      .catch(() => setReviewCount(0));
+  }, [location.pathname]);
 
-  // Kiểm tra route active
-  const isItemActive = (item) => {
-    if (activePage && activePage === item.id) return true;
-    return location.pathname === item.path;
-  };
+  const isActive = (item) =>
+    activePage === item.id || location.pathname === item.path || (item.path !== "/home" && location.pathname.startsWith(item.path + "/"));
 
-  return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex overflow-hidden font-sans">
-      
-      {/* ================================================= */}
-      {/* 1. SIDEBAR (Desktop & Tablet) */}
-      {/* ================================================= */}
-      <aside
-        className={`hidden md:flex flex-col border-r border-slate-200/90 bg-white transition-all duration-300 z-30 select-none ${
-          sidebarCollapsed ? "w-20" : "w-64"
-        }`}
-      >
-        {/* Logo Brand Header */}
-        <div className="h-18 px-5 flex items-center justify-between border-b border-slate-100">
-          <Link
-            to="/home"
-            className={`flex items-center gap-3 group transition-transform ${
-              sidebarCollapsed ? "justify-center w-full" : ""
-            }`}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-rose-500 flex items-center justify-center text-white font-black text-lg shadow-md shadow-indigo-500/20 group-hover:scale-105 transition-transform">
-              日
-            </div>
-            {!sidebarCollapsed && (
-              <div>
-                <span className="font-extrabold text-xl tracking-tight text-slate-900 flex items-center gap-1.5">
-                  NihonAI
-                  <span className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-[10px] font-bold text-indigo-600 border border-indigo-200/60 uppercase">
-                    Pro
-                  </span>
-                </span>
-                <p className="text-[10px] font-semibold tracking-wider text-slate-600 -mt-0.5 uppercase">
-                  Nền tảng học tiếng Nhật
-                </p>
-              </div>
-            )}
-          </Link>
+  const current = ALL_ITEMS.find(isActive);
+  const displayName = userEmail.split("@")[0] || "Học viên";
+  const initial = displayName.charAt(0).toUpperCase();
 
-          {!sidebarCollapsed && (
-            <button
-              onClick={() => setSidebarCollapsed(true)}
-              className="p-1.5 rounded-xl text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition"
-              title="Thu gọn menu"
-            >
-              <span className="text-sm">◀</span>
-            </button>
-          )}
-        </div>
-
-        {sidebarCollapsed && (
-          <div className="p-2 flex justify-center border-b border-slate-100">
-            <button
-              onClick={() => setSidebarCollapsed(false)}
-              className="p-2 rounded-xl text-slate-600 hover:text-slate-800 hover:bg-slate-100 transition"
-              title="Mở rộng menu"
-            >
-              <span>▶</span>
-            </button>
-          </div>
-        )}
-
-        {/* Navigation Menu */}
-        <div className="flex-1 py-4 px-3 space-y-1.5 overflow-y-auto">
-          {!sidebarCollapsed && (
-            <p className="px-3 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-600">
-              Menu học tập
-            </p>
-          )}
-
-          {navItems.map((item) => {
-            const active = isItemActive(item);
-            return (
-              <Link
-                key={item.id}
-                to={item.path}
-                className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl font-bold text-sm transition-all group ${
-                  active
-                    ? "bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-500/25 scale-[1.01]"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80"
-                } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
-                title={sidebarCollapsed ? item.label : undefined}
-              >
-                <span className={`text-xl transition-transform group-hover:scale-110 ${active ? "animate-pulse" : ""}`}>
-                  {item.icon}
-                </span>
-
-                {!sidebarCollapsed && (
-                  <>
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.badge && (
-                      <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                          active
-                            ? "bg-white/20 text-white"
-                            : "bg-slate-100 text-slate-600 group-hover:bg-slate-200"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-
-        {/* User Card ở cuối sidebar */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/50">
-          <div
-            className={`flex items-center gap-3 p-2 rounded-2xl hover:bg-white transition border border-transparent hover:border-slate-200/80 ${
-              sidebarCollapsed ? "justify-center" : ""
-            }`}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-amber-500 text-white font-bold flex items-center justify-center text-sm shadow-sm flex-shrink-0">
-              {userEmail.charAt(0).toUpperCase()}
-            </div>
-
-            {!sidebarCollapsed && (
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-slate-800 truncate">{userEmail}</p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-                  <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wide">
-                    Đang học • N5
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {/* ================================================= */}
-      {/* 2. MOBILE DRAWER OVERLAY */}
-      {/* ================================================= */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 md:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative w-72 max-w-[80%] bg-white h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-left duration-200">
-            <div className="h-18 px-5 flex items-center justify-between border-b border-slate-100">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-rose-500 flex items-center justify-center text-white font-black text-lg shadow-md shadow-indigo-500/20">
-                  日
-                </div>
-                <div>
-                  <span className="font-extrabold text-lg tracking-tight text-slate-900">NihonAI</span>
-                  <p className="text-[10px] font-bold text-indigo-600 -mt-0.5 uppercase">Sensei Hub</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex-1 py-4 px-3 space-y-1.5 overflow-y-auto">
-              {navItems.map((item) => {
-                const active = isItemActive(item);
-                return (
+  const nav = (onNavigate) => (
+    <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
+      {NAV_GROUPS.map((group, gi) => (
+        <div key={gi}>
+          {group.title && <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-400">{group.title}</p>}
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              const active = isActive(item);
+              const count = item.countKey === "review" ? reviewCount : 0;
+              return (
+                <li key={item.id}>
                   <Link
-                    key={item.id}
                     to={item.path}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-3.5 py-3 rounded-2xl font-bold text-sm transition-all ${
-                      active
-                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/25"
-                        : "text-slate-600 hover:bg-slate-100"
-                    }`}
+                    onClick={onNavigate}
+                    className={cx(
+                      "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                      active ? "bg-ink-900 text-white" : "text-ink-600 hover:bg-ink-100 hover:text-ink-900"
+                    )}
                   >
-                    <span className="text-xl">{item.icon}</span>
-                    <span className="flex-1">{item.label}</span>
-                    {item.badge && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">
-                        {item.badge}
+                    <Icon name={item.icon} className={cx("h-[18px] w-[18px]", active ? "text-white" : "text-ink-400")} />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {count > 0 && (
+                      <span className={cx("rounded-md px-1.5 text-[11px] font-semibold", active ? "bg-white/20 text-white" : "bg-brand-600 text-white")}>
+                        {count > 99 ? "99+" : count}
                       </span>
                     )}
                   </Link>
-                );
-              })}
-            </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
 
-            <div className="p-4 border-t border-slate-100">
-              <button
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  logoutUser();
-                }}
-                className="w-full py-2.5 px-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 font-bold text-sm flex items-center justify-center gap-2 hover:bg-rose-100 transition"
-              >
-                <span>🚪</span>
-                <span>Đăng xuất</span>
+  const userCard = (
+    <div className="border-t border-ink-100 p-3">
+      <div className="flex items-center gap-3 rounded-lg px-2 py-2">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink-200 text-xs font-bold text-ink-700">{initial}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-ink-900">{displayName}</p>
+          <p className="truncate text-xs text-ink-500">{userEmail}</p>
+        </div>
+        <button onClick={logoutUser} title="Đăng xuất" className="grid h-8 w-8 place-items-center rounded-lg text-ink-400 hover:bg-ink-100 hover:text-ink-700">
+          <Icon name="logout" className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-paper text-ink-900">
+      {/* Thanh bên (desktop) */}
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-ink-200/80 bg-white md:flex">
+        <div className="flex h-16 items-center border-b border-ink-100 px-5">
+          <Logo to="/home" />
+        </div>
+        {nav()}
+        {userCard}
+      </aside>
+
+      {/* Ngăn kéo (mobile) */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          <div className="absolute inset-0 bg-ink-950/40" onClick={() => setMobileOpen(false)} />
+          <div className="relative flex h-full w-72 max-w-[85%] animate-fade-in flex-col bg-white shadow-pop">
+            <div className="flex h-16 items-center justify-between border-b border-ink-100 px-5">
+              <Logo to="/home" />
+              <button onClick={() => setMobileOpen(false)} className="grid h-8 w-8 place-items-center rounded-lg text-ink-500 hover:bg-ink-100" aria-label="Đóng menu">
+                <Icon name="x" className="h-5 w-5" />
               </button>
             </div>
+            {nav(() => setMobileOpen(false))}
+            {userCard}
           </div>
         </div>
       )}
 
-      {/* ================================================= */}
-      {/* 3. MAIN WRAPPER (Header + Content Area) */}
-      {/* ================================================= */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
-        
-        {/* Global Top Navbar */}
-        <header className="h-18 bg-white/80 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 z-20 flex-shrink-0">
-          
-          {/* Left: Mobile trigger & Breadcrumbs */}
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 shadow-xs"
-            >
-              <span className="text-lg">☰</span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-ink-200/80 bg-white/90 px-4 backdrop-blur sm:px-6 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <button onClick={() => setMobileOpen(true)} className="grid h-9 w-9 place-items-center rounded-lg border border-ink-200 text-ink-600 md:hidden" aria-label="Mở menu">
+              <Icon name="menu" className="h-5 w-5" />
             </button>
-
-            <div className="hidden sm:flex items-center gap-2 text-xs font-semibold text-slate-600">
-              <Link to="/home" className="hover:text-indigo-600 transition">Trang chủ</Link>
-              <span>/</span>
-              <span className="text-slate-800 font-bold capitalize">
-                {navItems.find(i => isItemActive(i))?.label || "Học tập"}
-              </span>
+            <div className="flex min-w-0 items-center gap-1.5 text-sm">
+              <Link to="/home" className="hidden text-ink-500 hover:text-ink-900 sm:inline">
+                Trang chủ
+              </Link>
+              {current && current.id !== "dashboard" && (
+                <>
+                  <Icon name="chevronRight" className="hidden h-4 w-4 text-ink-300 sm:inline" />
+                  <span className="truncate font-semibold text-ink-900">{current.label}</span>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Right: Quick Action & User Dropdown */}
-          <div className="flex items-center gap-3">
-
-            {/* Quick Action: Luyện Flashcard nhanh */}
-            <Link
-              to="/flashcards"
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-xs font-bold text-slate-700 transition"
-            >
-              <span>🃏</span>
-              <span>Ôn tập</span>
-            </Link>
-
-            {/* Profile Dropdown */}
-            <div className="relative">
-              <button
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
-                className="flex items-center gap-2 p-1.5 rounded-2xl hover:bg-slate-100 transition border border-transparent hover:border-slate-200"
+          <div className="flex items-center gap-2">
+            {reviewCount > 0 && location.pathname !== "/review" && (
+              <Link
+                to="/review"
+                className="hidden items-center gap-2 rounded-lg border border-ink-200 bg-white px-3 py-1.5 text-[13px] font-semibold text-ink-700 shadow-card hover:bg-ink-50 sm:flex"
               >
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-indigo-600 to-rose-500 text-white font-bold flex items-center justify-center text-xs shadow-xs">
-                  {userEmail.charAt(0).toUpperCase()}
-                </div>
-                <span className="hidden sm:inline text-xs font-bold text-slate-700 max-w-[120px] truncate">
-                  {userEmail.split("@")[0]}
-                </span>
-                <span className="text-slate-600 text-xs">▼</span>
+                <span className="h-2 w-2 rounded-full bg-brand-600" />
+                {reviewCount} thẻ cần ôn
+              </Link>
+            )}
+            <div className="relative">
+              <button onClick={() => setProfileOpen((v) => !v)} className="flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-ink-100">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-ink-900 text-xs font-bold text-white">{initial}</span>
+                <Icon name="chevronDown" className="h-4 w-4 text-ink-400" />
               </button>
-
-              {showProfileMenu && (
+              {profileOpen && (
                 <>
-                  <div className="fixed inset-0 z-30" onClick={() => setShowProfileMenu(false)} />
-                  <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-slate-200/90 shadow-xl p-2 z-40 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="px-3 py-2 border-b border-slate-100 mb-1">
-                      <p className="text-xs font-bold text-slate-800 truncate">{userEmail}</p>
-                      <p className="text-[11px] text-slate-600">Trình độ mục tiêu: JLPT N5</p>
+                  <div className="fixed inset-0 z-30" onClick={() => setProfileOpen(false)} />
+                  <div className="absolute right-0 z-40 mt-2 w-60 animate-fade-in rounded-xl border border-ink-200 bg-white p-1.5 shadow-pop">
+                    <div className="border-b border-ink-100 px-3 py-2.5">
+                      <p className="truncate text-sm font-semibold text-ink-900">{displayName}</p>
+                      <p className="truncate text-xs text-ink-500">{userEmail}</p>
                     </div>
-
-                    <Link
-                      to="/home"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-                    >
-                      <span>📊</span>
-                      <span>Bảng điều khiển</span>
-                    </Link>
-
-                    <Link
-                      to="/create-set"
-                      onClick={() => setShowProfileMenu(false)}
-                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
-                    >
-                      <span>➕</span>
-                      <span>Tạo bộ thẻ Flashcard</span>
-                    </Link>
-
-                    <div className="border-t border-slate-100 my-1"></div>
-
-                    <button
-                      onClick={() => {
-                        setShowProfileMenu(false);
-                        logoutUser();
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition text-left"
-                    >
-                      <span>🚪</span>
-                      <span>Đăng xuất (Kết thúc phiên)</span>
+                    {[
+                      ["/home", "home", "Tổng quan"],
+                      ["/flashcards", "cards", "Bộ thẻ của tôi"],
+                    ].map(([to, icon, label]) => (
+                      <Link key={to} to={to} onClick={() => setProfileOpen(false)} className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink-700 hover:bg-ink-50">
+                        <Icon name={icon} className="h-4 w-4 text-ink-400" />
+                        {label}
+                      </Link>
+                    ))}
+                    <button onClick={logoutUser} className="mt-1 flex w-full items-center gap-2.5 rounded-lg border-t border-ink-100 px-3 py-2 text-sm text-brand-700 hover:bg-brand-50">
+                      <Icon name="logout" className="h-4 w-4" />
+                      Đăng xuất
                     </button>
                   </div>
                 </>
               )}
             </div>
-
           </div>
         </header>
 
-        {/* Main Scrollable Content */}
-        <main className="flex-1 overflow-y-auto">
-          {children}
-        </main>
+        <main className="flex-1 overflow-y-auto">{children}</main>
       </div>
 
+      <AiSenseiChatBubble />
     </div>
   );
 }
