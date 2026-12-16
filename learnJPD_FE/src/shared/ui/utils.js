@@ -16,7 +16,9 @@ export function speakJapanese(text) {
   window.speechSynthesis.speak(u);
 }
 
-export const API_BASE = "http://localhost:8080/api";
+// Dev: gọi thẳng backend; bản build production: gọi /api cùng domain (Nginx chuyển tiếp).
+export const API_BASE =
+  import.meta.env.VITE_API_BASE ?? (import.meta.env.PROD ? "/api" : "http://localhost:8080/api");
 
 export function authHeaders() {
   const token = localStorage.getItem("token");

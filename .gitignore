@@ -10,6 +10,8 @@
 **/src/main/resources/application.properties
 **/src/main/resources/application-*.properties
 !**/src/main/resources/*.example
+# Profile Docker chi chua ${BIEN_MOI_TRUONG}, khong co bi mat -> duoc commit
+!**/src/main/resources/application-docker.properties
 
 .env
 .env.*
@@ -19,6 +21,8 @@
 **/*service-account*.json
 *.pem
 *.key
+deploy/nginx/certs/
+backups/
 
 # ==============================
 # Java / Maven / Spring Boot
@@ -88,3 +92,8 @@ Desktop.ini
 # ==============================
 coverage/
 .nyc_output/
+db_backup/
+TAI_KHOAN_DANG_NHAP.txt
+
+# Cau hinh Claude Code cuc bo
+.claude/

@@ -5,7 +5,7 @@ import { isTokenValid, handleSessionExpired } from "../../auth/utils/authSession
 import Icon from "../../../shared/ui/Icon";
 import { Card, Button, Segmented, ProgressBar, SpeakButton, LoadingState, EmptyState } from "../../../shared/ui/ui";
 import { Modal } from "../../../shared/ui/overlay";
-import { cx } from "../../../shared/ui/utils";
+import { cx, API_BASE } from "../../../shared/ui/utils";
 
 export default function StudySessionPage() {
   const { id } = useParams();
@@ -61,7 +61,7 @@ export default function StudySessionPage() {
     try {
       setLoading(true);
       const res = await axios.post(
-        `http://localhost:8080/api/flashcard-sets/${id}/study/start`,
+        `${API_BASE}/flashcard-sets/${id}/study/start`,
         {
           mode: studyMode,
           resumeExisting: resume,
@@ -106,7 +106,7 @@ export default function StudySessionPage() {
       setLoading(true);
       setError(null);
 
-      const detailRes = await axios.get(`http://localhost:8080/api/flashcard-sets/${id}`, {
+      const detailRes = await axios.get(`${API_BASE}/flashcard-sets/${id}`, {
         headers: getAuthHeader(),
       });
       const data = detailRes.data;
@@ -149,7 +149,7 @@ export default function StudySessionPage() {
     try {
       if (session) {
         const res = await axios.get(
-          `http://localhost:8080/api/flashcard-sets/study/sessions/${session.sessionId}/summary`,
+          `${API_BASE}/flashcard-sets/study/sessions/${session.sessionId}/summary`,
           { headers: getAuthHeader() }
         );
         setSummary(res.data);
@@ -202,7 +202,7 @@ export default function StudySessionPage() {
 
       try {
         await axios.post(
-          `http://localhost:8080/api/flashcard-sets/study/review`,
+          `${API_BASE}/flashcard-sets/study/review`,
           {
             sessionId: session.sessionId,
             cardId: currentCard.id,
@@ -269,7 +269,7 @@ export default function StudySessionPage() {
     if (session) {
       axios
         .post(
-          `http://localhost:8080/api/flashcard-sets/study/review`,
+          `${API_BASE}/flashcard-sets/study/review`,
           {
             sessionId: session.sessionId,
             cardId: currentCard.id,

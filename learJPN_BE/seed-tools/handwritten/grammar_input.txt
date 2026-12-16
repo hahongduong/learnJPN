@@ -1,0 +1,424 @@
+#LESSONS
+1|Giới thiệu bản thân
+2|Đồ vật xung quanh
+3|Địa điểm & giá cả
+4|Thời gian & giờ giấc
+5|Đi lại & phương tiện
+6|Hoạt động hằng ngày
+7|Cho và nhận
+8|Tính từ miêu tả
+9|Sở thích & khả năng
+10|Sự tồn tại & vị trí
+11|Số đếm & lượng từ
+12|So sánh & quá khứ của tính từ
+13|Mong muốn & mục đích
+14|Thể て & nhờ vả
+15|Xin phép & cấm đoán
+16|Nối câu & trình tự hành động
+17|Thể ない & nghĩa vụ
+18|Thể từ điển & khả năng
+19|Kinh nghiệm & sự thay đổi
+20|Thể thông thường
+21|Ý kiến & trích dẫn
+22|Mệnh đề bổ nghĩa danh từ
+23|Khi ~ & chỉ đường
+24|Cho nhận hành động
+25|Điều kiện ～たら
+26|Giải thích ～んです
+27|Thể khả năng
+28|Đồng thời & liệt kê lý do
+29|Trạng thái & sự cố
+30|Chuẩn bị ～ておく
+31|Dự định & thể ý chí
+32|Lời khuyên & phỏng đoán
+33|Mệnh lệnh & truyền đạt
+34|Làm theo chỉ dẫn
+35|Thể điều kiện ～ば
+36|Nỗ lực & mục tiêu ～ように
+37|Thể bị động
+38|Danh từ hóa ～の
+39|Nguyên nhân & cảm xúc
+40|Thử làm & nghi vấn gián tiếp
+41|Cho nhận lịch sự
+42|Mục đích ～ために
+43|Dáng vẻ ～そうです
+44|Quá mức & dễ/khó
+45|Trường hợp & ～のに
+46|Thời điểm ～ところ
+47|Truyền đạt & phỏng đoán
+48|Thể sai khiến
+49|Tôn kính ngữ
+50|Khiêm nhường ngữ
+#MINNA
+1|N1は N2です
+1|N1は N2じゃ(では)ありません
+1|N1は N2ですか (câu nghi vấn)
+1|N1も N2です
+1|N1の N2 (sở hữu, thuộc về)
+1|～さん/～ちゃん/～くん
+2|これ/それ/あれ
+2|この N/その N/あの N
+2|そうです/そうじゃありません
+2|S1か、S2か (câu hỏi lựa chọn)
+2|N1の N2 (nội dung, chủ đề)
+2|そうですか
+3|ここ/そこ/あそこ/こちら/そちら/あちら
+3|N1は N2(địa điểm)です
+3|どこ/どちら
+3|N1の N2 (xuất xứ, nơi sản xuất)
+3|お～ (tiền tố lịch sự)
+3|いくらですか
+4|今 ～時～分です
+4|Vます/Vません/Vました/Vませんでした
+4|N(thời gian)に V
+4|N1から N2まで
+4|N1と N2 (và)
+4|～ね
+5|N(địa điểm)へ 行きます/来ます/帰ります
+5|どこ[へ]も 行きません (nghi vấn từ + も + phủ định)
+5|N(phương tiện)で 行きます/来ます/帰ります
+5|N(người/động vật)と V
+5|いつ
+5|～よ
+6|Nを V (tha động từ)
+6|Nを します
+6|何を しますか
+6|N(địa điểm)で V
+6|Vませんか (rủ rê)
+6|Vましょう
+7|N(công cụ, phương tiện)で V
+7|"Từ/Câu"は ～語で 何ですか
+7|N(người)に あげます/貸します/教えます
+7|N(người)に もらいます/借ります/習います
+7|もう Vました
+8|Tính từ đuôi い và đuôi な
+8|Nは なAです / Nは いAです
+8|なA な N / いA N
+8|とても/あまり
+8|Nは どうですか
+8|N1は どんな N2ですか
+8|S1が、S2 (nhưng)
+8|どれ
+9|Nが あります/わかります
+9|Nが 好きです/嫌いです/上手です/下手です
+9|どんな N
+9|よく/だいたい/たくさん/少し/あまり/全然
+9|S1から、S2 (vì ... nên ...)
+9|どうして
+10|Nが あります/います
+10|N1(địa điểm)に N2が あります/います
+10|N1は N2(địa điểm)に あります/います
+10|N1の N2(vị trí: 上、下、前、後ろ...)
+10|N1や N2 (など)
+11|Cách đếm số lượng (つ、人、台、枚、回)
+11|Lượng từ + V
+11|どのくらい
+11|～だけ
+11|Khoảng thời gian に ～回
+12|Quá khứ của danh từ và tính từ đuôi な
+12|Quá khứ của tính từ đuôi い
+12|N1は N2より Aです
+12|N1と N2と どちらが Aですか
+12|N1[の 中]で 何/どこ/だれ/いつ が いちばん Aですか
+13|Nが 欲しいです
+13|Vたいです
+13|N(địa điểm)へ Vます/Nに 行きます (đi để làm gì)
+13|どこか/何か
+13|ご～ (tiền tố lịch sự)
+14|Các nhóm động từ
+14|Thể て của động từ
+14|Vて ください
+14|Vて います (đang làm)
+14|Vましょうか (đề nghị giúp)
+14|Nが V (miêu tả hiện tượng)
+15|Vても いいですか
+15|Vては いけません
+15|Vて います (trạng thái kéo dài, nghề nghiệp, thói quen)
+15|Nに V (điểm đến: 入ります、乗ります...)
+15|知って います/知りません
+16|Vて、Vて、～ (nối các hành động)
+16|いA → くて (nối tính từ)
+16|N/なA → で (nối danh từ, tính từ)
+16|V1てから、V2
+16|N1は N2が A (miêu tả đặc điểm)
+16|どうやって
+17|Thể ない của động từ
+17|Vないで ください
+17|Vなければ なりません
+17|Vなくても いいです
+17|Nを (đưa tân ngữ lên làm chủ đề)
+17|N(thời gian)までに V
+18|Thể từ điển của động từ
+18|Nが できます / Vることが できます
+18|趣味は Vる ことです
+18|V1る/Nの/lượng từ まえに、V2
+18|なかなか
+18|ぜひ
+19|Vた ことが あります
+19|Vたり、Vたり します
+19|いA→く/なA,N→に なります
+20|Thể lịch sự và thể thông thường
+20|Hội thoại dùng thể thông thường
+20|Câu hỏi ở thể thông thường
+20|～けど
+21|普通形と 思います
+21|"Câu"/普通形と 言います
+21|普通形でしょう? (xác nhận)
+21|N1(địa điểm)で N2が あります (sự kiện diễn ra)
+21|N(tình huống)で
+21|Nでも V (gợi ý)
+22|Mệnh đề bổ nghĩa cho danh từ (V普通形 + N)
+22|Vる 時間/約束/用事
+22|Vませんか → Vましょう (hội thoại rủ rê)
+23|Vる/Vない/いA/なAな/Nの とき、～
+23|Vる とき / Vた とき
+23|V辞書形と、～ (hễ ... thì ...)
+23|Nが A (cảm giác, thời tiết)
+23|N(địa điểm)を V (di chuyển qua)
+24|くれます
+24|Vて あげます
+24|Vて もらいます
+24|Vて くれます
+24|N(người)が V (chủ ngữ mới)
+25|普通形過去ら、～ (nếu)
+25|Vたら、～ (sau khi)
+25|Vても/いAくても/なAでも/Nでも (dù ... cũng ...)
+25|もし/いくら
+26|～んです (giải thích, hỏi lý do)
+26|～んですが、Vて いただけませんか
+26|～んですが、疑問詞 Vたら いいですか
+27|Thể khả năng (可能形)
+27|見えます/聞こえます
+27|できます (hoàn thành, xuất hiện)
+27|しか ～ない
+27|Nは (đối chiếu, nhấn mạnh)
+28|V1ます ながら V2
+28|Vて います (thói quen)
+28|普通形し、普通形し、～ (liệt kê lý do)
+28|それで
+29|Vて います (trạng thái kết quả của tự động từ)
+29|Vて しまいました/しまいます
+29|Tự động từ và tha động từ
+29|N(địa điểm)に 行きます/来ます/帰ります
+30|Vて あります
+30|Vて おきます
+30|まだ + khẳng định (vẫn còn)
+30|～とか
+31|Thể ý chí (意向形)
+31|意向形と 思って います
+31|V辞書形/Vない つもりです
+31|V辞書形/Nの 予定です
+31|まだ Vて いません
+32|Vた/Vない ほうが いいです
+32|～でしょう (phỏng đoán)
+32|～かも しれません
+32|きっと/たぶん/もしかしたら
+33|Thể mệnh lệnh (命令形)
+33|Thể cấm chỉ (禁止形)
+33|～と 書いて あります/～と 読みます
+33|X は Y という 意味です
+33|"Câu"/普通形 と 言って いました
+33|"Câu"/普通形 と 伝えて いただけませんか
+34|V1た/Nの とおりに、V2
+34|V1た/Nの あとで、V2
+34|V1て/V1ないで V2 (trạng thái kèm theo)
+34|V1ないで、V2 (thay vì)
+35|Thể điều kiện ～ば
+35|Nなら、～ (nếu là ... thì)
+35|疑問詞 Vば いいですか
+35|～ば ～ほど
+36|V1る/V1ない ように、V2
+36|Vる/Vない ように なります
+36|Vる/Vない ように します
+36|早い → 早く (tính từ thành phó từ)
+37|Thể bị động (受身形)
+37|N1は N2に V bị động
+37|N1は N2に N3を V bị động
+37|Nが V bị động (sự việc khách quan)
+37|Nから/Nで つくります (nguyên liệu)
+38|V普通形の は Aです
+38|V普通形の が 好きです/上手です
+38|V普通形の を 忘れました
+38|V普通形の を 知って いますか
+38|V普通形の は Nです (nhấn mạnh)
+39|Vて/Vなくて/いAくて/なAで、～ (nguyên nhân)
+39|Nで (nguyên nhân)
+39|普通形ので、～
+39|途中で
+40|疑問詞 普通形か、～
+40|普通形かどうか、～
+40|Vて みます
+40|いA → さ (danh từ hóa tính từ)
+41|いただきます/くださいます/やります
+41|Vて いただきます
+41|Vて くださいます
+41|Vて やります
+41|Nに V (làm quà, kỷ niệm)
+42|V辞書形/Nの ために、～ (mục đích)
+42|V辞書形の に/Nに (dùng cho, cần cho)
+42|Lượng từ は/も
+43|Vます そうです (có vẻ sắp)
+43|いA/なA そうです (trông có vẻ)
+43|Vて 来ます (đi làm gì rồi quay lại)
+43|Vて くれませんか
+44|Vます/いA/なA すぎます
+44|Vます やすいです/にくいです
+44|いAく/なAに/Nに します
+44|Nに します (quyết định chọn)
+45|Vる/Vない/Vた/A/Nの 場合は、～
+45|普通形のに、～ (vậy mà)
+46|V辞書形 ところです
+46|Vて いる ところです
+46|Vた ところです
+46|Vた ばかりです
+46|V辞書形/Vない/A/Nの はずです
+47|普通形 そうです (nghe nói)
+47|普通形 ようです (hình như)
+47|声/音/におい/味が します
+48|Thể sai khiến (使役形)
+48|Câu sai khiến với tự động từ và tha động từ
+48|使役形て いただけませんか
+49|Tôn kính ngữ (尊敬語)
+49|お Vます に なります
+49|Động từ tôn kính đặc biệt (いらっしゃいます、召し上がります...)
+49|Thể bị động dùng làm tôn kính (Vれます)
+49|～まして (lịch sự)
+50|Khiêm nhường ngữ (謙譲語)
+50|お/ご Vます します
+50|Động từ khiêm nhường đặc biệt (参ります、申します...)
+50|Thể lịch sự cao (ございます、でございます)
+#N3
+Thời điểm & thời gian|～うちに
+Thời điểm & thời gian|～間/～間に
+Thời điểm & thời gian|～最中に
+Thời điểm & thời gian|～たとたん(に)
+Thời điểm & thời gian|～ところに/～ところへ/～ところを
+Thời điểm & thời gian|～ついでに
+Thời điểm & thời gian|～たびに
+Thời điểm & thời gian|～て初めて
+Thời điểm & thời gian|～て以来
+Thời điểm & thời gian|～てからでないと
+Thời điểm & thời gian|～かけ/～かける
+Thời điểm & thời gian|～きる/～きれない
+Thời điểm & thời gian|～出す
+Thời điểm & thời gian|～おきに
+Thời điểm & thời gian|～ごとに
+Nguyên nhân & lý do|～ため(に) (nguyên nhân)
+Nguyên nhân & lý do|～おかげで
+Nguyên nhân & lý do|～せいで/～せいか
+Nguyên nhân & lý do|～によって/～による (nguyên nhân)
+Nguyên nhân & lý do|～から/～からこそ
+Nguyên nhân & lý do|～のだから
+Nguyên nhân & lý do|～ものだから/～もので
+Nguyên nhân & lý do|～ことから
+Nguyên nhân & lý do|～わけだ
+Nguyên nhân & lý do|～わけではない
+Nguyên nhân & lý do|～わけがない
+Nguyên nhân & lý do|～わけにはいかない
+Mục đích & nỗ lực|～ために (mục đích)
+Mục đích & nỗ lực|～ように (để, sao cho)
+Mục đích & nỗ lực|～には (để mà)
+Mục đích & nỗ lực|～ようとする
+Mục đích & nỗ lực|～ようにする
+Mục đích & nỗ lực|～ようになる
+Mục đích & nỗ lực|～ように言う/頼む
+Mục đích & nỗ lực|～つもりで
+Điều kiện & giả định|～さえ～ば
+Điều kiện & giả định|～としたら/～とすれば
+Điều kiện & giả định|～としても
+Điều kiện & giả định|たとえ～ても
+Điều kiện & giả định|～ば/～たら～のに
+Điều kiện & giả định|～ばよかった
+Điều kiện & giả định|～ないことには
+Điều kiện & giả định|～場合は
+Điều kiện & giả định|～なら
+Điều kiện & giả định|～くらいなら
+Nghịch tiếp & đối lập|～のに (vậy mà)
+Nghịch tiếp & đối lập|～くせに
+Nghịch tiếp & đối lập|～ながら(も)
+Nghịch tiếp & đối lập|～わりに(は)
+Nghịch tiếp & đối lập|～一方(で)
+Nghịch tiếp & đối lập|～反面
+Nghịch tiếp & đối lập|～というより
+Nghịch tiếp & đối lập|～ところが
+Đối tượng & phạm vi|～について
+Đối tượng & phạm vi|～に対して
+Đối tượng & phạm vi|～にとって
+Đối tượng & phạm vi|～として
+Đối tượng & phạm vi|～に関して
+Đối tượng & phạm vi|～をはじめ
+Đối tượng & phạm vi|～を中心に
+Đối tượng & phạm vi|～に比べて
+Đối tượng & phạm vi|～に代わって
+Đối tượng & phạm vi|～から～にかけて
+Đối tượng & phạm vi|～を通じて/～を通して
+Đối tượng & phạm vi|～によって (tùy theo, bởi)
+Đối tượng & phạm vi|～向け/～向き
+Biến đổi & tương quan|～にしたがって
+Biến đổi & tương quan|～につれて
+Biến đổi & tương quan|～とともに
+Biến đổi & tương quan|～ばかりだ (ngày càng)
+Biến đổi & tương quan|～ていく/～てくる (biến đổi)
+Biến đổi & tương quan|～ば～ほど
+Truyền đạt & phỏng đoán|～らしい (nghe nói, có vẻ)
+Truyền đạt & phỏng đoán|～らしい (đúng chất, điển hình)
+Truyền đạt & phỏng đoán|～みたいだ
+Truyền đạt & phỏng đoán|～ようだ (so sánh, phỏng đoán)
+Truyền đạt & phỏng đoán|～っぽい
+Truyền đạt & phỏng đoán|～ということだ
+Truyền đạt & phỏng đoán|～とか (nghe nói)
+Truyền đạt & phỏng đoán|～って (trích dẫn văn nói)
+Truyền đạt & phỏng đoán|～はずがない
+Truyền đạt & phỏng đoán|～に違いない
+Truyền đạt & phỏng đoán|～によると/～によれば
+Mức độ & so sánh|～ほど (mức độ)
+Mức độ & so sánh|～ほど～ない
+Mức độ & so sánh|～ほど～はない
+Mức độ & so sánh|～くらい/～ぐらい
+Mức độ & so sánh|～ほどだ
+Mức độ & so sánh|～だけ (hết mức có thể)
+Mức độ & so sánh|～だけでなく
+Mức độ & so sánh|～ばかりでなく
+Nhấn mạnh & giới hạn|～ばかり (toàn là)
+Nhấn mạnh & giới hạn|～こそ
+Nhấn mạnh & giới hạn|～さえ
+Nhấn mạnh & giới hạn|～まで (thậm chí)
+Nhấn mạnh & giới hạn|～なんか/～なんて
+Nhấn mạnh & giới hạn|～ずつ
+Nhấn mạnh & giới hạn|～だらけ
+Nhấn mạnh & giới hạn|～気味
+Nhấn mạnh & giới hạn|～がち
+Nhấn mạnh & giới hạn|～とは限らない
+Quyết định & nghĩa vụ|～べきだ/～べきではない
+Quyết định & nghĩa vụ|～ことにする
+Quyết định & nghĩa vụ|～ことになる
+Quyết định & nghĩa vụ|～ことにしている
+Quyết định & nghĩa vụ|～ことになっている
+Quyết định & nghĩa vụ|～ことはない
+Quyết định & nghĩa vụ|～ことだ (lời khuyên)
+Quyết định & nghĩa vụ|～ものだ (lẽ thường, hồi tưởng)
+Quyết định & nghĩa vụ|～ないで済む/～ずに済む
+Quyết định & nghĩa vụ|～ずに/～ず
+Cảm xúc & mong muốn|～てほしい/～てもらいたい
+Cảm xúc & mong muốn|～させてください/～させてもらう
+Cảm xúc & mong muốn|Thể bị động sai khiến (使役受身)
+Cảm xúc & mong muốn|～てしょうがない/～てしかたがない
+Cảm xúc & mong muốn|～てたまらない
+Cảm xúc & mong muốn|～たらいいのに
+Cảm xúc & mong muốn|～ことか
+Cảm xúc & mong muốn|～ものか
+Trạng thái & cách thức|～まま
+Trạng thái & cách thức|～とおり(に)/～どおり(に)
+Trạng thái & cách thức|～ように (như là)
+Trạng thái & cách thức|～ような (ví dụ như)
+Trạng thái & cách thức|～っぱなし
+Trạng thái & cách thức|～ふりをする
+Trạng thái & cách thức|～ところだった
+Văn nói & định nghĩa|～というのは
+Văn nói & định nghĩa|～というと/～といえば
+Văn nói & định nghĩa|～という (gọi là)
+Văn nói & định nghĩa|～じゃないか
+Văn nói & định nghĩa|～かな/～かしら
+Văn nói & định nghĩa|～っけ
+Văn nói & định nghĩa|～てもかまわない
+Văn nói & định nghĩa|～ばいい

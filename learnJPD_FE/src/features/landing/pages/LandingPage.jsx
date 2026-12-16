@@ -103,9 +103,9 @@ export default function LandingPage() {
       .then(({ data }) => {
         if (!data) return;
         setStats({
-          totalVocabulary: data.totalVocabulary ?? null,
-          totalKanji: data.totalKanji ?? null,
-          totalGrammar: data.totalGrammar ?? null,
+          totalVocabulary: data.libraryVocabulary ?? data.totalVocabulary ?? null,
+          totalKanji: data.libraryKanji ?? data.totalKanji ?? null,
+          totalGrammar: data.libraryGrammar ?? data.totalGrammar ?? null,
         });
         const w = mapWords(data.featuredWords);
         const k = mapKanji(data.featuredKanji);

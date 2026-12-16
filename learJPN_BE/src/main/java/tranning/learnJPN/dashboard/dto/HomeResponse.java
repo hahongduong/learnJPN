@@ -29,6 +29,13 @@ public class HomeResponse {
 
     private Integer totalGrammar;
 
+    // Tổng toàn kho (mọi cấp độ) — dùng cho trang giới thiệu
+    private Integer libraryVocabulary;
+
+    private Integer libraryKanji;
+
+    private Integer libraryGrammar;
+
     private Integer totalFlashcards;
 
     private Integer learnedWords;

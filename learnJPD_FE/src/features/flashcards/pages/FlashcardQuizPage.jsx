@@ -5,7 +5,7 @@ import { isTokenValid, handleSessionExpired } from "../../auth/utils/authSession
 import Icon from "../../../shared/ui/Icon";
 import { Card, Button, Badge, Segmented, ProgressBar, SpeakButton, LoadingState, EmptyState } from "../../../shared/ui/ui";
 import { Modal } from "../../../shared/ui/overlay";
-import { cx } from "../../../shared/ui/utils";
+import { cx, API_BASE } from "../../../shared/ui/utils";
 
 export default function FlashcardQuizPage() {
   const { id } = useParams();
@@ -69,7 +69,7 @@ export default function FlashcardQuizPage() {
       try {
         setLoading(true);
         setError(null);
-        const res = await axios.get(`http://localhost:8080/api/flashcard-sets/${id}`, {
+        const res = await axios.get(`${API_BASE}/flashcard-sets/${id}`, {
           headers: getAuthHeader(),
         });
         const data = res.data;

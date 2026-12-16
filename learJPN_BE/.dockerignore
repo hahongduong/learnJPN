@@ -1,0 +1,9 @@
+target/
+.idea/
+.vscode/
+*.iml
+HELP.md
+seed-tools/
+# Khong dua file chua bi mat cua may dev vao image
+src/main/resources/application.properties
+src/main/resources/application-local*.properties
