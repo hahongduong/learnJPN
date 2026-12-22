@@ -95,15 +95,14 @@ docker compose ps
 docker compose logs -f backend    # chờ dòng "Started LearJpnApplication"
 ```
 
-Lần đầu khởi động, backend tự tạo bảng (`ddl-auto=update`) và nạp dữ liệu seed N5–N3.
-Muốn chuyển dữ liệu từ máy dev (file `.sql`) lên VPS:
+Lần đầu khởi động trên máy mới, MySQL nạp schema và dữ liệu trong
+`database/learnjpd.sql` vào volume trống; backend sau đó tự tạo/cập nhật bảng
+(`ddl-auto=update`) và chỉ nạp seed nếu bảng seed đang trống. File SQL là snapshot
+tại thời điểm export; muốn chuyển dữ liệu mới hơn thì export lại và commit file này.
+MySQL chỉ chạy file init khi volume chưa có dữ liệu. Với volume đang dùng, import thủ công:
 
 ```bash
-# Từ máy Windows
-scp db_backup/ten_file.sql deploy@IP_VPS:/opt/learnJPD/
-# Trên VPS
-source .env
-docker compose exec -T -e MYSQL_PWD="$DB_ROOT_PASSWORD" mysql mysql -u root "$DB_NAME" < ten_file.sql
+docker compose exec -T mysql sh -c 'exec mysql -u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"' < database/learnjpd.sql
 ```
 
 ## 5. Cập nhật phiên bản mới
